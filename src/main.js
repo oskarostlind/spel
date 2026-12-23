@@ -3,12 +3,14 @@ import { createGame } from './game.js';
 import { createMoves, framing } from './moves.js';
 import { createSound } from './sound.js';
 import { createPointer } from './pointer.js';
-import { LEVELS, starsFor } from './levels.js';
+import { createSport } from './sport.js';
+import { createSportMoves } from './sportmoves.js';
+import { GAMES, LEVELS, starsFor } from './levels.js';
 import { THEMES } from './themes.js';
 
 const $ = id => document.getElementById(id), sfx = createSound();
-const HINT = { punch: 'SLÅ!', duck: 'DUCKA!', jump: 'HOPPA!', side: 'KLIV ÅT SIDAN!', left: 'VÄNSTER!', right: 'HÖGER!' };
-let mode = 'menu', current = LEVELS[0], endTimer;
+const HINT = { punch: 'SLÅ!', duck: 'DUCKA!', jump: 'HOPPA!', side: 'KLIV ÅT SIDAN!', left: 'VÄNSTER!', right: 'HÖGER!', shoot: 'SKJUT!', kick: 'SPARKA!', save: 'RÄDDA!' };
+let mode = 'menu', current = LEVELS[0], family = GAMES[0], endTimer;
 let saved = {}; try { saved = JSON.parse(localStorage.getItem('mobbarenan') || '{}'); } catch { /* privat läge */ }
 const store = () => { try { localStorage.setItem('mobbarenan', JSON.stringify(saved)); } catch { /* privat läge */ } };
 const starRow = n => [0, 1, 2].map(i => `<i class="${i < n ? 'on' : ''}">★</i>`).join('');
@@ -17,46 +19,74 @@ const replay = (el, c) => { el.classList.remove(c); void el.offsetWidth; el.clas
 const ui = {
   score: (s, c) => { $('score').textContent = s; $('combo').textContent = c >= 3 ? c + ' i rad' : ''; },
   hearts: n => { $('hearts').innerHTML = Array.from({ length: 5 }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join(''); $('hearts').setAttribute('aria-label', n + ' liv kvar'); },
+  dots: (res, n) => { $('hearts').innerHTML = Array.from({ length: n }, (_, i) => `<b class="${res[i] === true ? 'on' : res[i] === false ? 'miss' : ''}"></b>`).join(''); $('hearts').setAttribute('aria-label', `${res.filter(Boolean).length} av ${n}`); },
   pop: t => { $('pop').textContent = t; replay($('pop'), 'go'); },
   hint: k => { $('hint').textContent = k ? HINT[k] : ''; $('hint').className = k || ''; },
   banner: (a, b) => { $('ban1').textContent = a; $('ban2').textContent = b; replay($('banner'), 'go'); },
   hurt: () => replay($('hurt'), 'go'), boss: (f, name) => { $('boss').hidden = !f; if (name) $('bossname').textContent = name; $('bossbar').style.transform = `scaleX(${f})`; },
   time: v => { $('time').hidden = v === null; if (v !== null) $('time').textContent = v; $('time').classList.toggle('hot', !!current.time && v <= 5); },
-  begin: () => { document.body.dataset.mode = 'play'; },
+  begin: () => show('play'),
   end: (won, S, level) => {
     const stars = starsFor(level, S, won), old = saved[level.id] || { stars: 0, best: 0 }, record = S.score > old.best;
     saved[level.id] = { stars: Math.max(stars, old.stars), best: Math.max(S.score, old.best) }; store();
     sfx.music(false); sfx.play(stars ? 'win' : 'lose');
-    $('endT').textContent = level.endless ? `Du klarade ${Math.floor(S.t)} sekunder!` : won ? (level.score === 'punch' ? 'Tiden är ute!' : 'Du klarade banan!') : 'Nästan!';
-    $('endS').textContent = `${S.score} poäng, ${S.hits} slag, bästa rad ${S.best}${record && old.best ? '. Nytt rekord!' : ''}`;
-    $('endStars').innerHTML = starRow(stars); $('next').hidden = LEVELS.indexOf(level) >= LEVELS.length - 1;
-    clearTimeout(endTimer); endTimer = setTimeout(() => { show('end'); game.showHero(stars ? 'cheer' : 'idle', innerWidth > innerHeight ? -3 : 0); for (let i = 0; i < stars; i++) setTimeout(() => sfx.play('star'), 500 + i * 350); }, won ? 1400 : 700);
+    $('endT').textContent = level.sport ? (level.time ? 'Tiden är ute!' : !won && level.play === 'run' ? 'Nästan!' : ['Bra kämpat!', 'Bra spelat!', 'Grymt jobbat!', 'Mästare!'][stars]) : level.endless ? `Du klarade ${Math.floor(S.t)} sekunder!` : won ? (level.score === 'punch' ? 'Tiden är ute!' : 'Du klarade banan!') : 'Nästan!';
+    $('endS').textContent = `${S.score} poäng, ${level.sum ? level.sum(S) : S.hits + ' slag'}, bästa rad ${S.best}${record && old.best ? '. Nytt rekord!' : ''}`;
+    $('endStars').innerHTML = starRow(stars); $('next').hidden = family.levels.indexOf(level) >= family.levels.length - 1; $('next').textContent = level.sport ? 'Nästa läge' : 'Nästa bana'; $('pick').textContent = family.pick;
+    clearTimeout(endTimer); endTimer = setTimeout(() => { show('end'); if (!level.sport) game.showHero(stars ? 'cheer' : 'idle', innerWidth > innerHeight ? -3 : 0); for (let i = 0; i < stars; i++) setTimeout(() => sfx.play('star'), 500 + i * 350); }, won ? 1400 : 700);
   },
 };
-const game = createGame($('view'), ui, sfx), moves = createMoves();
+const game = createGame($('view'), ui, sfx), moves = createMoves(), sportMoves = createSportMoves();
+// Varje sport har en motor med samma gränssnitt. En ny sport kopplas in här och i GAMES i levels.js.
+const arena = createSport(game.kit, ui, sfx), engines = { hockey: arena, fotboll: arena }; let sport = arena;
 addEventListener('resize', game.resize);
-function begin(level = current) { current = level; clearTimeout(endTimer); game.showHero(null); game.start(level); sfx.music(true, THEMES[level.theme].scale); }
-function select() {
-  clearTimeout(endTimer); game.stopPlay(); game.setTheme('skog'); game.showHero('idle', 0); ui.hint(null);
-  $('cards').innerHTML = LEVELS.map((l, i) => `<button class="card" data-i="${i}" style="background-image:url(${THUMBS[l.id]})"><small>${l.kind}</small><b>${l.name}</b><span>${l.desc}</span><em>${starRow(saved[l.id]?.stars || 0)}${saved[l.id]?.best ? `<u>${saved[l.id].best}</u>` : ''}</em></button>`).join('');
-  $('selH').textContent = mode === 'cam' ? 'Peka med höger arm och håll kvar' : 'Klicka på en bana'; show('select'); sfx.music(true, THEMES.fest.scale);
+const ARENA_SCALE = { hockey: [196, 233, 262, 294, 349], fotboll: [262, 294, 330, 392, 440] };
+function begin(level = current) {
+  current = level; seenAt = performance.now(); family = GAMES.find(g => g.levels.includes(level)); clearTimeout(endTimer); game.showHero(null); $('feet').hidden = true;
+  if (level.sport) { game.stopPlay(); sport.stop(); sport = engines[level.sport]; game.use(sport); sportMoves.reset(); sport.start(level); sfx.music(true, ARENA_SCALE[level.sport]); return; }
+  sport.stop(); game.use(null); game.start(level); sfx.music(true, THEMES[level.theme].scale);
 }
-$('cards').onclick = e => { const b = e.target.closest('.card'); if (b) { sfx.play('select'); begin(LEVELS[+b.dataset.i]); } };
+// Lugn bakgrund bakom menyerna.
+function backdrop(g) { clearTimeout(endTimer); sport.stop(); game.stopPlay(); ui.hint(null); if (g.id === 'block') { game.use(null); game.setTheme('skog'); game.showHero('idle', 0); } else { sport = engines[g.id]; game.use(sport); sport.show(g.id); } }
+const card = (l, i, thumb, tag, side) => `<button class="card" data-i="${i}" style="background-image:url(${THUMBS[thumb]})">${tag ? `<small>${tag}</small>` : ''}<b>${l.name}</b><span>${l.desc}</span><em>${side}</em></button>`;
+const POINT = 'Peka med höger arm och håll kvar';
+function home() {
+  backdrop(GAMES[0]); $('homeH').textContent = mode === 'cam' ? POINT : 'Klicka på ett spel';
+  $('games').innerHTML = GAMES.map((g, i) => card(g, i, g.thumb, '', `<i class="on">★</i> ${g.levels.reduce((n, l) => n + (saved[l.id]?.stars || 0), 0)}/${g.levels.length * 3}`)).join('');
+  show('home'); sfx.music(true, THEMES.fest.scale);
+}
+function select(g = family) {
+  family = g; backdrop(g); $('selT').textContent = g.pick; $('cards').dataset.n = g.levels.length;
+  $('cards').innerHTML = g.levels.map((l, i) => card(l, i, l.id, l.sport ? '' : l.kind, starRow(saved[l.id]?.stars || 0) + (saved[l.id]?.best ? `<u>${saved[l.id].best}</u>` : ''))).join('');
+  $('selH').textContent = mode === 'cam' ? POINT : 'Klicka för att välja'; show('select'); sfx.music(true, THEMES.fest.scale);
+}
+$('cards').onclick = e => { const b = e.target.closest('.card'); if (b) { sfx.play('select'); begin(family.levels[+b.dataset.i]); } };
+$('games').onclick = e => { const b = e.target.closest('.card'); if (b) { sfx.play('select'); select(GAMES[+b.dataset.i]); } };
+$('quit').onclick = () => select();
+$('swap').onclick = () => { sfx.play('select'); home(); };
 
 // ---------- tangentbord ----------
 const keys = new Set(); let alt = 0;
 addEventListener('keydown', e => {
+  if (e.code === 'Escape' && document.body.dataset.mode === 'play') { select(); return; }
   if (e.repeat || mode !== 'keys' || document.body.dataset.mode !== 'play' && e.code !== 'Space') return; keys.add(e.code);
-  if (e.code === 'Space') { const st = document.body.dataset.mode; if (st === 'end') return begin(); if (st !== 'play') return; e.preventDefault(); game.punch(alt++ % 2 ? 'left' : 'right'); }
+  if (e.code === 'Space') { const st = document.body.dataset.mode; if (st === 'end') return begin(); if (st !== 'play') return; e.preventDefault(); if (current.sport) sport.strike(); else game.punch(alt++ % 2 ? 'left' : 'right'); }
+  if (current.sport) { if (e.code === 'ArrowUp') { e.preventDefault(); sport.jump(); } sync(); return; }
   if (e.code === 'KeyF') game.punch('left'); if (e.code === 'KeyJ') game.punch('right');
   if (e.code === 'ArrowUp') { e.preventDefault(); game.jump(); } sync();
 });
 addEventListener('keyup', e => { keys.delete(e.code); if (mode === 'keys') sync(); });
-function sync() { game.input.duck = keys.has('ArrowDown'); game.input.x = (keys.has('ArrowRight') ? 1.5 : 0) - (keys.has('ArrowLeft') ? 1.5 : 0); }
-$('keys').onclick = () => { sfx.unlock(); mode = document.body.dataset.in = 'keys'; select(); };
+addEventListener('blur', () => { keys.clear(); if (mode === 'keys') sync(); });
+// I skottlägena glider siktet så länge pilen hålls nere och stannar kvar när den släpps.
+const slides = () => ['shoot', 'targets', 'run'].includes(current.play) && sport.S.state !== 'skate';
+function slide(dt) { if (mode === 'keys' && current.sport && document.body.dataset.mode === 'play' && slides()) sport.input.x = Math.max(-1.3, Math.min(1.3, sport.input.x + (keys.has('ArrowRight') - keys.has('ArrowLeft')) * dt * 1.7)); }
+function sync() {
+  if (current.sport) { if (slides()) return; const k = c => keys.has(c), x = k('ArrowRight') - k('ArrowLeft'), y = k('ArrowUp') ? 0.75 : k('ArrowDown') ? -0.75 : k('Space') ? 0.95 : -0.2; sport.input.x = x * 1.1; sport.input.hands = { left: { x: x * 0.6 - 0.2, y }, right: { x: x * 0.6 + 0.2, y } }; return; }
+  game.input.duck = keys.has('ArrowDown'); game.input.x = (keys.has('ArrowRight') ? 1.5 : 0) - (keys.has('ArrowLeft') ? 1.5 : 0); }
+$('keys').onclick = () => { sfx.unlock(); mode = document.body.dataset.in = 'keys'; home(); };
 $('again').onclick = () => { sfx.play('select'); begin(); };
 $('pick').onclick = () => { sfx.play('select'); select(); };
-$('next').onclick = () => { sfx.play('select'); begin(LEVELS[LEVELS.indexOf(current) + 1]); };
+$('next').onclick = () => { sfx.play('select'); begin(family.levels[family.levels.indexOf(current) + 1]); };
 $('mute').onclick = () => { sfx.unlock(); const m = sfx.toggle(); $('mute').textContent = m ? 'Ljud av' : 'Ljud på'; if (!m) sfx.play('select'); };
 
 // ---------- pekaren: högerarmen styr, håll kvar för att välja ----------
@@ -88,20 +118,21 @@ async function asset(id, file) {
   if (!s) { const r = await fetch('assets/' + file); if (!r.ok) throw new Error(file + ': ' + r.status); return new Uint8Array(await r.arrayBuffer()); }
   const b = atob(s.textContent), a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a;
 }
-async function loadPose() {
+async function loadPose(first = 'GPU') {
   if (landmarker) return;
   const [js, wasm, model] = await Promise.all([asset('a-loader', 'vision.js'), asset('a-wasm', 'vision.wasm'), asset('a-model', 'pose.task')]);
   const url = (data, type) => URL.createObjectURL(new Blob([data], { type }));
   const fileset = { wasmLoaderPath: url(js, 'text/javascript'), wasmBinaryPath: url(wasm, 'application/wasm') };
   const make = delegate => PoseLandmarker.createFromOptions(fileset, { baseOptions: { modelAssetBuffer: model.slice(), delegate }, runningMode: 'VIDEO', numPoses: 1 });
-  try { landmarker = await make('GPU'); } catch { landmarker = await make('CPU'); }
+  try { landmarker = await make(first); } catch { landmarker = await make('CPU'); }
 }
+const openCamera = () => navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } } });
 $('start').onclick = async () => {
   sfx.unlock(); $('err').textContent = '';
   if (!navigator.mediaDevices?.getUserMedia) { $('err').textContent = 'Webbläsaren ger inte sidan kameran. Öppna filen i Chrome på en dator.'; return; }
   document.body.dataset.mode = 'cal'; resetCheck(); status('Startar kameran', 0);
   try {
-    video.srcObject = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } } });
+    video.srcObject = await openCamera();
     await video.play();
   } catch (e) { document.body.dataset.mode = 'menu'; $('err').textContent = e.name === 'NotAllowedError' ? 'Kameran är blockerad. Tillåt den i webbläsaren och försök igen.' : 'Hittar ingen kamera. Anslut en, eller testa med tangentbordet.'; return; }
   status('Laddar rörelsetolkningen', 0); await new Promise(r => setTimeout(r, 50));
@@ -121,6 +152,7 @@ const STEPS = [
   { id: 'punch', name: 'Slag', title: 'Slå framåt', need: 3, tip: 'Slå snabbt i axelhöjd, som Kubbe', done: m => m.punches.length },
   { id: 'duck', name: 'Ducka', title: 'Ducka', need: 1, tip: 'Böj på knäna så att axlarna kommer ner', done: m => m.duck },
   { id: 'jump', name: 'Hoppa', title: 'Hoppa', need: 1, tip: 'Hoppa rakt upp med hela kroppen', done: m => m.jump },
+  { id: 'kick', name: 'Sparka', title: 'Sparka framåt', need: 1, tip: 'Sparka högt med ena foten, fötterna måste synas', done: (m, k) => k.kick },
   { id: 'left', name: 'Vänster', title: 'Kliv åt vänster', need: 1, tip: 'Ta ett stort steg', done: m => m.x < -0.8 },
   { id: 'right', name: 'Höger', title: 'Kliv åt höger', need: 1, tip: 'Ta ett stort steg', done: m => m.x > 0.8 },
 ];
@@ -132,11 +164,11 @@ function nextStep(t) {
   ck.i++; ck.n = 0; ck.t0 = t; drawSteps(); const s = STEPS[ck.i];
   if (s) { game.showHero(s.id); status(s.title, 0, 'Gör som Kubbe'); return; }
   const miss = STEPS.filter((_, i) => ck.res[i] === 'miss').map(x => x.name.toLowerCase()); game.showHero('cheer');
-  status(miss.length ? 'Nu kör vi ändå!' : 'Kameran står bra!', 1, miss.length ? `Kameran missade: ${miss.join(', ')}. Mer ljus eller ett steg bakåt brukar hjälpa.` : 'Nu väljer du bana');
+  status(miss.length ? 'Nu kör vi ändå!' : 'Kameran står bra!', 1, miss.length ? `Kameran missade: ${miss.join(', ')}. Mer ljus eller ett steg bakåt brukar hjälpa.` : 'Nu väljer du spel');
   ck.end = t + (miss.length ? 5000 : 2200); sfx.play('win');
 }
-function check(m, lm, t, was) {
-  if (ck.end) { if (t > ck.end) select(); return; }
+function check(m, k, lm, t, was) {
+  if (ck.end) { if (t > ck.end) home(); return; }
   if (ck.i < 0) { // 1. rätt plats, 2. stå still
     let f = framing(lm); if (f && f !== 'none') { ck.tight ||= t; if (t - ck.tight > 18000) f = null; } // trångt rum: gå vidare ändå
     if (f !== ck.issue) { ck.issue = f; ck.since = t; }
@@ -146,20 +178,27 @@ function check(m, lm, t, was) {
   }
   const s = STEPS[ck.i]; if (ck.pause) { if (t > ck.pause) { ck.pause = 0; nextStep(t); } return; }
   const left = t - ck.t0; if (left < 350) return; // rörelsen från förra steget ska inte räknas
-  if (s.done(m)) { ck.n += 1; sfx.play(s.id === 'punch' ? 'hit' : 'dodge'); drawSteps(); }
+  if (s.done(m, k)) { ck.n += 1; sfx.play(s.id === 'punch' ? 'hit' : 'dodge'); drawSteps(); }
   if (ck.n >= s.need) { ck.res[ck.i] = 'ok'; status('Bra!', 1); drawSteps(); ck.pause = t + 900; return; }
   if (left > GIVE_UP_MS) { ck.res[ck.i] = 'miss'; nextStep(t); return; }
   status(s.title, ck.n / s.need, !m.visible ? 'Jag ser dig inte, kliv in i bilden' : left > TIP_MS ? s.tip : 'Gör som Kubbe');
 }
-$('skip').onclick = () => { if (mode === 'cam') select(); };
-const log = [];
+$('skip').onclick = () => { if (mode === 'cam') home(); };
+const log = []; let seenAt = 0;
 function onPose(lm, world, aspect, t, clockNow) {
   const fw = Math.round(240 * aspect); if ($('fig').width !== fw) $('fig').width = fw;
-  const was = !!moves.base, m = moves.update(lm, world, aspect, t); drawFigure(lm);
+  const was = !!moves.base, m = moves.update(lm, world, aspect, t), k = sportMoves.update(lm, aspect, t); drawFigure(lm);
   const st = document.body.dataset.mode;
-  if (st === 'select' || st === 'end') { aim(lm, aspect, t); return; }
-  if (st === 'cal') { check(m, lm, t, was); return; }
-  $('lost').hidden = m.visible || st !== 'play';
+  if (st === 'home' || st === 'select' || st === 'end') { aim(lm, aspect, t); return; }
+  if (st === 'cal') { check(m, k, lm, t, was); return; }
+  if (m.visible) seenAt = performance.now();
+  if (current.sport) {
+    const S = sport.S; sport.input.x = k.x; sport.input.hands = k.hands; if (m.jump) { sport.jump(); log.push([t, 'jump']); } const kicking = current.strike === 'kick';
+    $('feet').hidden = !kicking || k.feet || !m.visible || S.phase !== 'play';
+    // Ett skott i hopp eller hukande är oftast något annat än ett skott.
+    if (kicking ? k.kick : k.swing && !m.duck && S.jumpT > 0.6) { log.push([t, kicking ? 'kick' : 'swing', sport.strike()]); }
+    return;
+  }
   game.input.x = m.x; game.input.duck = m.duck; if (m.jump) { game.jump(); log.push([t, 'jump']); } for (const p of m.punches) { game.punch(p); log.push([t, p]); }
   if (m.duck) log.push([t, 'duck']);
 }
@@ -167,7 +206,19 @@ function poll(now) {
   if (mode !== 'cam' || video.readyState < 2 || video.currentTime === lastTime) return;
   lastTime = video.currentTime; const r = landmarker.detectForVideo(video, now); onPose(r.landmarks[0], r.worldLandmarks[0], video.videoWidth / video.videoHeight, now);
 }
+// Syns inte spelaren, eller står kameran still, pausas spelet tills hen är tillbaka.
+const GONE_MS = 1000;
+function away(now) { const gone = mode === 'cam' && document.body.dataset.mode === 'play' && now - seenAt > GONE_MS; $('lost').hidden = !gone; return gone; }
+document.addEventListener('visibilitychange', async () => {
+  if (document.hidden || mode !== 'cam') return; const track = video.srcObject?.getVideoTracks()[0];
+  try { if (!track || track.readyState === 'ended') video.srcObject = await openCamera(); await video.play(); } catch (e) { console.error(e); }
+});
 let prev = performance.now(), auto = true;
-function loop(now) { if (auto) { poll(now); game.step((now - prev) / 1000); game.render(); } prev = now; requestAnimationFrame(loop); }
+function loop(now) {
+  requestAnimationFrame(loop); if (!auto) { prev = now; return; }
+  try { poll(now); } catch (e) { console.error(e); }
+  // Långsamma telefoner räknar flera små steg per bild, så att tiden går lika fort för alla.
+  let dt = Math.min(0.25, (now - prev) / 1000); prev = now; slide(dt); if (!away(performance.now())) for (; dt > 0; dt -= 0.05) game.step(Math.min(0.05, dt)); game.render();
+}
 requestAnimationFrame(loop); ui.hearts(5); game.showHero('idle', innerWidth > innerHeight ? 2.7 : 0);
-window.__t = { LEVELS, sfx, select, game, moves, log, onPose, loadPose, resetCheck, check: () => ck, detect: (v, t) => landmarker.detectForVideo(v, t), stop: () => { auto = false; }, setMode: m => { mode = m; }, begin };
+window.__t = { away, slide, seen: v => { seenAt = v; }, LEVELS, GAMES, get sport() { return sport; }, sportMoves, home, sfx, select, game, moves, log, onPose, loadPose, resetCheck, check: () => ck, detect: (v, t) => landmarker.detectForVideo(v, t), stop: () => { auto = false; }, setMode: m => { mode = m; }, begin };

@@ -30,7 +30,31 @@ export const LEVELS = [
     gen: (n, r) => n % 12 === 11 ? { gap: 1, type: 'heart', x: pick(r, [-1, 0, 1]) } : pick(r, [S(1.6, pick(r, [-1, 0, 1])), S(1, pick(r, [-1, 1])), B(1.4, pick(r, [-1, 0, 1])), B(1, pick(r, [-1, 1])), T(2, pick(r, [-1, 0, 1])), roll(2), gate(2, pick(r, [-1, 1])), bull(2), { gap: 2, type: 'beam' }]) },
 ];
 
+// Sporterna. play väljer spelsätt i sport.js: shoot (skott mot målvakt), targets (prickar), keeper (stå i mål), run (åk förbi) och header (nicka).
+const three = (v, a, b, c) => v >= c ? 3 : v >= b ? 2 : v >= a ? 1 : 0;
+const goals = S => `${S.goals} mål på ${S.tries} försök`;
+const HOCKEY = [
+  { id: 'h_straff', name: 'Straffar', desc: 'Tio skott mot målvakten', play: 'shoot', tries: 10, intro: ['STRAFFAR', 'Kliv i sidled för att sikta, svinga med båda händerna'], stars: S => three(S.goals, 2, 5, 8), sum: goals },
+  { id: 'h_prick', name: 'Prickskytte', desc: 'Träffa så många prickar du hinner', play: 'targets', time: 60, intro: ['PRICKSKYTTE', 'Ställ dig mitt för pricken, svinga med båda händerna'], stars: S => three(S.goals, 5, 11, 18), sum: S => `${S.goals} träffar på ${S.tries} skott` },
+  { id: 'h_mal', name: 'Stå i mål', desc: 'Rädda pucken med händerna', play: 'keeper', tries: 15, intro: ['STÅ I MÅL', 'Sträck handskarna mot ringen'], stars: S => three(S.goals, 4, 8, 12), sum: S => `${S.goals} räddningar på ${S.tries} skott` },
+  { id: 'h_friak', name: 'Friåkning', desc: 'Åk förbi försvaret och skjut', play: 'run', rushes: 3, intro: ['FRIÅKNING', 'Kliv undan backarna, hoppa över klubborna'], stars: (S, won) => won ? three(S.goals + S.hearts, 1, 5, 7) : 0, sum: S => `${S.goals} mål, ${S.hits} förbi försvaret` },
+].map(l => ({ ...l, kind: 'Hockey', sport: 'hockey' }));
+const FOTBOLL = [
+  { id: 'f_straff', name: 'Straffsparkar', desc: 'Tio sparkar mot målvakten', play: 'shoot', tries: 10, intro: ['STRAFFSPARKAR', 'Kliv i sidled för att sikta, sparka för att skjuta'], stars: S => three(S.goals, 2, 5, 8), sum: goals },
+  { id: 'f_prick', name: 'Prickspark', desc: 'Sparka på prickarna i 60 sekunder', play: 'targets', time: 60, intro: ['PRICKSPARK', 'Ställ dig mitt för pricken och sparka'], stars: S => three(S.goals, 4, 9, 15), sum: S => `${S.goals} träffar på ${S.tries} sparkar` },
+  { id: 'f_mal', name: 'Målvakt', desc: 'Rädda bollen med händerna', play: 'keeper', tries: 15, intro: ['MÅLVAKT', 'Sträck handskarna mot ringen'], stars: S => three(S.goals, 4, 8, 12), sum: S => `${S.goals} räddningar på ${S.tries} skott` },
+  { id: 'f_nick', name: 'Nickmästaren', desc: 'Hoppa och nicka in inläggen', play: 'header', tries: 12, intro: ['NICKMÄSTAREN', 'Ställ dig i ringen och hoppa när bollen kommer'], stars: S => three(S.goals, 3, 6, 9), sum: goals },
+].map(l => ({ ...l, kind: 'Fotboll', sport: 'fotboll', strike: ['shoot', 'targets'].includes(l.play) ? 'kick' : null }));
+
+// Startmenyn. En ny sport är en ny post här.
+export const GAMES = [
+  { id: 'block', name: 'Blockvärlden', desc: 'Slå monster, ducka och hoppa', thumb: 'skog', pick: 'Välj bana', levels: LEVELS },
+  { id: 'hockey', name: 'Hockey', desc: 'Skjut, rädda och åk förbi', thumb: 'h_straff', pick: 'Välj läge', levels: HOCKEY },
+  { id: 'fotboll', name: 'Fotboll', desc: 'Sparka, nicka och stå i mål', thumb: 'f_straff', pick: 'Välj läge', levels: FOTBOLL },
+];
+
 export function starsFor(level, S, won) {
+  if (level.stars) return level.stars(S, won);
   if (level.score === 'punch') { const q = S.hits / Math.max(1, S.spawned); return q > 0.8 ? 3 : q > 0.55 ? 2 : S.hits > 5 ? 1 : 0; }
   if (level.score === 'time') return S.t > 150 ? 3 : S.t > 80 ? 2 : S.t > 35 ? 1 : 0;
   return !won ? 0 : S.hearts >= 4 ? 3 : S.hearts >= 2 ? 2 : 1;

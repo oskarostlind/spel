@@ -1,9 +1,12 @@
 # Mobbarenan
 
-Rörelsestyrt spel: slå, ducka, hoppa och kliv åt sidan framför kameran. Kamerabilden lämnar aldrig enheten.
+Rörelsestyrd spelsamling: Blockvärlden, hockey och fotboll. Du spelar med hela kroppen framför kameran. Kamerabilden lämnar aldrig enheten.
 
 - `npm install`, sedan `npm run build`. Ger `dist/mobbarenan.html` (en fil att öppna direkt) och `dist/web` (för publicering på Vercel).
 - Banor och spellägen ligger i `src/levels.js`, världarnas färger i `src/themes.js`, bilderna i menyn i `src/thumbs`.
+- Sporterna ligger i `src/sport.js`, deras lägen i `HOCKEY` och `FOTBOLL` i `src/levels.js`. En ny sport läggs till i `GAMES` i `src/levels.js` och i `engines` i `src/main.js`.
+- Sparkar, svingar och händernas läge tolkas i `src/sportmoves.js`.
+- Sidan får inte anropa något utanför sig själv (Content-Security-Policy i `src/index.html`). Det stoppar även kroppsmodellens egen statistik till Google.
 - Pekaren (högerarmen) ligger i `src/pointer.js`, alla ljud i `src/sound.js`.
 - Kamerakontrollen före start ligger i `STEPS` i `src/main.js`.
 - Gränserna för rörelserna ligger i `LIMITS` högst upp i `src/moves.js`.

@@ -270,7 +270,7 @@ export function createGame(canvas, ui, sfx) {
     if (H.move === 'cheer') { y = Math.abs(Math.sin(H.t * 6)) * 0.3; aL = [0, -2.6]; aR = [0, 2.6]; }
     H.body.position.y = y; H.x += (tx - H.x) * Math.min(1, dt * 14); H.root.position.x = (H.side || 0) + H.x; H.body.scale.set(1 / Math.sqrt(sq), sq, 1 / Math.sqrt(sq)); H.torso.rotation.y = lean;
     [aL, aR].forEach((a, i) => { H.arms[i].rotation.set(a[0], 0, a[1]); H.arms[i].position.z = H.reach[i] * 0.45; });
-    H.legs[0].rotation.x = H.move === 'jump' ? -up * 0.5 : 0; H.scarf.rotation.x = 0.2 + Math.sin(H.t * 3) * 0.12; const blink = H.t % 3.1 < 0.12 ? 0.15 : 1; for (const e of H.eyes) e.scale.y = 0.2 * blink;
+    H.legs[0].rotation.x = H.move === 'jump' ? -up * 0.5 : 0; H.legs[1].rotation.x = H.move === 'kick' ? (c < 0.3 ? Math.sin(c / 0.3 * Math.PI) * 0.8 : -1.5 * Math.sin(clamp((c - 0.3) / 0.45, 0, 1) * Math.PI)) : 0; H.scarf.rotation.x = 0.2 + Math.sin(H.t * 3) * 0.12; const blink = H.t % 3.1 < 0.12 ? 0.15 : 1; for (const e of H.eyes) e.scale.y = 0.2 * blink;
   }
   function showHero(move, side = 0) { hero.root.visible = !!move; if (move && move !== hero.move) hero.t = 0; hero.move = move || 'idle'; hero.side = side; }
 
@@ -526,5 +526,9 @@ export function createGame(canvas, ui, sfx) {
   }
   const render = () => renderer.render(scene, camera);
   setTheme('skog'); step(0.001);
-  return { S, input, setTheme, stopPlay: () => { S.phase = 'idle'; for (const m of S.mobs) scene.remove(m.root); for (const q of S.shots) scene.remove(q.root); S.mobs = []; S.shots = []; S.duck = 0; input.x = 0; input.duck = false; }, step, render, resize, start, punch, jump, showHero, burst, renderer, scene, camera, spawn };
+  // En sport har egen scen men delar ritmotor och byggklossar. use(sport) byter scen, use(null) går tillbaka.
+  let guest = null;
+  return { S, input, setTheme, stopPlay: () => { S.phase = 'idle'; for (const m of S.mobs) scene.remove(m.root); for (const q of S.shots) scene.remove(q.root); S.mobs = []; S.shots = []; S.duck = 0; input.x = 0; input.duck = false; },
+    step: dt => guest ? guest.step(dt) : step(dt), render: () => guest ? guest.render() : render(), use: g => { guest = g; }, kit: { THREE, renderer, canvas, cube, box, joint, mat, glow, shadow },
+    resize, start, punch, jump, showHero, burst, renderer, scene, camera, spawn };
 }
