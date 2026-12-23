@@ -7,6 +7,8 @@ export const KICK = {
   speedMs: 110,
   still: 0.16,      // stödfoten får röra sig högst så här mycket
   body: 0.2,        // höften får inte åka upp samtidigt (hopp) eller i sidled (kliv)
+  high: 1.1,        // så hög spark räknas även i farten, med stödfoten nära golvet (highStand)
+  highStand: 0.3,
   cooldownMs: 900,
 };
 // Klubbsving: händerna sveper åt samma håll framför kroppen. Mäts i sidled från axlarna, så att kliv inte räknas.
@@ -93,7 +95,8 @@ export function createSportMoves(limits = {}) {
     let best = null;
     for (const [s, o] of [['left', 'right'], ['right', 'left']]) {
       const hop = (a.hy - f.hy) / T, side = Math.abs(f.hx - a.hx) / T, stand = Math.max(move(a, o), Math.abs(lift(o)));
-      if (stand > K.still || hop > K.body || side > K.body) continue;
+      const high = lift(s) > K.high && Math.abs(lift(o)) < K.highStand && hop < K.body;
+      if (!high && (stand > K.still || hop > K.body || side > K.body)) continue;
       const force = Math.max(Math.min(lift(s) / K.lift, (a[s][1] - f[s][1]) / T / (K.lift * 0.7)), move(b, s) / ((t - b.t) / 1000) / K.speed);
       if (force > 1 && (!best || force > best.force)) best = { s, force };
     }
