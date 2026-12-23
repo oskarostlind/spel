@@ -16,3 +16,7 @@ Bygget hämtar kroppsmodellen `pose.task` från Google första gången.
 ## Licenser (allt gratis)
 three.js: MIT. MediaPipe Tasks Vision: Apache 2.0. Typsnittet Pixelify Sans: OFL 1.1.
 Figurer, texturer, bana och ljud är egna och skapas i kod. Inget är hämtat från Minecraft.
+
+## Testläge
+
+Avstängt för alla utom enheter som öppnat testlänken (`#test=nyckel`). Skickar händernas, axlarnas, höfternas och fötternas lägen medan de rör sig, och vad spelet tolkade, till `api/rec.js`. Aldrig bild, ljud eller namn. Datat hamnar i projektets körlogg på Vercel, som bara ägaren kan läsa och som raderas av sig själv. Knappen Testläge på startsidan stänger av det.

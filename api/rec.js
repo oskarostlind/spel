@@ -1,0 +1,13 @@
+// Testläget: tar emot rörelsedata från telefoner som är kopplade med testlänken och skriver den i projektets egen logg.
+// Loggen kan bara läsas av projektets ägare och raderas av sig själv. Bara siffror och korta koder tas emot, aldrig bild, ljud eller namn.
+import { createHash } from 'node:crypto';
+const KEY = '0680dac42f02d80fd542c9cbe9940c23660525344097aabd1575e433a8e3dfd9'; // sha256 av nyckeln i testlänken
+const MAX = 12000;
+export async function POST(req) {
+  if (createHash('sha256').update(req.headers.get('x-test') || '').digest('hex') !== KEY) return new Response(null, { status: 403 });
+  if (+(req.headers.get('content-length') || 0) > MAX) return new Response(null, { status: 413 });
+  const text = await req.text();
+  if (text.length > MAX || !/^[\w .,:;|=+\-]*$/.test(text)) return new Response(null, { status: 400 });
+  console.log('REC ' + text);
+  return new Response(null, { status: 204 });
+}
