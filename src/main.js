@@ -60,18 +60,22 @@ $('next').onclick = () => { sfx.play('select'); begin(LEVELS[LEVELS.indexOf(curr
 $('mute').onclick = () => { sfx.unlock(); const m = sfx.toggle(); $('mute').textContent = m ? 'Ljud av' : 'Ljud på'; if (!m) sfx.play('select'); };
 
 // ---------- pekaren: högerarmen styr, håll kvar för att välja ----------
-const pointer = createPointer(), DWELL_MS = 1100; let over = null, overT = 0, armedAt = 0;
-function cursorReset() { over?.classList.remove('hot'); over = null; armedAt = performance.now() + 900; pointer.reset(); $('cursor').hidden = true; }
-function aim(lm, aspect, t, now = t) {
+const pointer = createPointer(), DWELL_MS = 1300, OPEN_MS = 900; let over = null, held = 0, lastAim = 0, openFor = 0;
+function hover(b) { if (b === over) return; over?.classList.remove('hot'); over = b; held = 0; b?.classList.add('hot'); if (b) sfx.play('hover'); }
+function cursorReset() { hover(null); openFor = 0; pointer.reset(); $('cursor').hidden = true; }
+function aim(lm, aspect, t) {
+  const dt = Math.max(0, Math.min(100, t - lastAim)); lastAim = t; openFor += dt;
   const p = pointer.update(lm, aspect, t), c = $('cursor'); c.hidden = !p;
-  if (!p) { over?.classList.remove('hot'); over = null; return; }
-  const x = p.x * innerWidth, y = p.y * innerHeight; c.style.transform = `translate(${x}px,${y}px)`;
-  const dist = b => { const r = b.getBoundingClientRect(); return Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - y, 0, y - r.bottom)); };
-  // Närmaste knapp gäller, och den man redan är på släpper inte direkt. Då gör små darrningar inget.
-  let best = null, bd = 40; for (const b of document.querySelectorAll(`#${document.body.dataset.mode} button`)) { if (b.hidden) continue; const d = dist(b) - (b === over ? 28 : 0); if (d < bd) { bd = d; best = b; } }
-  if (best !== over) { over?.classList.remove('hot'); over = best; overT = t; best?.classList.add('hot'); if (best) sfx.play('hover'); }
-  if (now < armedAt) overT = t;
-  const u = over ? Math.min(1, (t - overT) / DWELL_MS) : 0; c.style.setProperty('--p', u);
+  if (!p) { hover(null); return; }
+  const x = p.x * innerWidth, y = p.y * innerHeight;
+  c.style.transform = `translate(${Math.max(0, Math.min(innerWidth, x))}px,${Math.max(0, Math.min(innerHeight, y))}px)`;
+  // Bara en knapp som pekaren verkligen är på räknas. Den man redan är på släpper först en liten bit utanför kanten, så darrningar inte stör.
+  const on = (b, m) => { const r = b.getBoundingClientRect(); return x > r.left - m && x < r.right + m && y > r.top - m && y < r.bottom + m; };
+  const all = [...document.querySelectorAll(`#${document.body.dataset.mode} button`)].filter(b => !b.hidden);
+  hover(all.find(b => on(b, 0)) || (over && on(over, 6) ? over : null));
+  // Ringen fylls bara medan handen syns och är stilla på knappen.
+  if (over && p.live && openFor > OPEN_MS) held = Math.min(held + dt, p.still);
+  const u = over ? Math.min(1, held / DWELL_MS) : 0; c.style.setProperty('--p', u);
   if (u >= 1) { const b = over; cursorReset(); b.click(); }
 }
 
@@ -153,7 +157,7 @@ function onPose(lm, world, aspect, t, clockNow) {
   const fw = Math.round(240 * aspect); if ($('fig').width !== fw) $('fig').width = fw;
   const was = !!moves.base, m = moves.update(lm, world, aspect, t); drawFigure(lm);
   const st = document.body.dataset.mode;
-  if (st === 'select' || st === 'end') { aim(lm, aspect, t, clockNow ?? t); return; }
+  if (st === 'select' || st === 'end') { aim(lm, aspect, t); return; }
   if (st === 'cal') { check(m, lm, t, was); return; }
   $('lost').hidden = m.visible || st !== 'play';
   game.input.x = m.x; game.input.duck = m.duck; if (m.jump) { game.jump(); log.push([t, 'jump']); } for (const p of m.punches) { game.punch(p); log.push([t, p]); }
