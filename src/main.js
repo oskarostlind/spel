@@ -52,10 +52,18 @@ function begin(level = current) {
 // Lugn bakgrund bakom menyerna.
 function backdrop(g) { clearTimeout(endTimer); sport.stop(); game.stopPlay(); ui.hint(null); if (g.id === 'block') { game.use(null); game.setTheme('skog'); game.showHero('idle', 0); } else { sport = engines[g.id]; game.use(sport); sport.show(g.id); } }
 const card = (l, i, thumb, tag, side) => `<button class="card" data-i="${i}" style="background-image:url(${THUMBS[thumb]})">${tag ? `<small>${tag}</small>` : ''}<b>${l.name}</b><span>${l.desc}</span><em>${side}</em></button>`;
-const POINT = 'Peka med höger arm och håll kvar';
-function home() {
-  backdrop(GAMES[0]); $('homeH').textContent = mode === 'cam' ? POINT : 'Klicka på ett spel';
-  $('games').innerHTML = GAMES.map((g, i) => card(g, i, g.thumb, '', `<i class="on">★</i> ${g.levels.reduce((n, l) => n + (saved[l.id]?.stars || 0), 0)}/${g.levels.length * 3}`)).join('');
+const POINT = 'Lyft en hand och håll den på en ruta';
+// Högst fyra stora rutor i taget. Finns det fler blir de en ny sida, som man bläddrar till med rutan längst till höger.
+const PER = 4; let turn = () => {};
+function pages(el, cards, i, label, draw, per = PER) {
+  const n = Math.ceil(cards.length / per); i = Math.max(0, Math.min(n - 1, i)); const list = cards.slice(i * per, i * per + per);
+  el.dataset.n = list.length; el.classList.toggle('paged', n > 1); turn = () => { sfx.play('select'); draw((i + 1) % n); };
+  el.innerHTML = list.join('') + (n > 1 ? `<button class="more b"><b>${label[Math.min(i, label.length - 1)]}</b><span>Sida ${i + 1} av ${n}</span></button>` : '');
+}
+let homeAt = 0;
+function home(at = homeAt) {
+  homeAt = at; backdrop(GAMES[0]); $('homeH').textContent = mode === 'cam' ? POINT : 'Klicka på ett spel';
+  pages($('games'), GAMES.map((g, i) => card(g, i, g.thumb, '', `<i class="on">★</i> ${g.levels.reduce((n, l) => n + (saved[l.id]?.stars || 0), 0)}/${g.levels.length * 3}`)), at, ['Fler spel', 'Tillbaka'], home);
   show('home'); sfx.music(true, THEMES.fest.scale);
 }
 // Hockeyn frågar en gång vilken hand som är längst ner på klubban. Svaret sparas och kan bytas i menyn.
@@ -66,15 +74,16 @@ function grips() {
 }
 $('grips').onclick = e => { const b = e.target.closest('.card'); if (b) { sfx.play('select'); saved.grip = GRIPS[+b.dataset.i].id; store(); select(); } };
 $('regrip').onclick = () => { sfx.play('select'); grips(); };
-function select(g = family) {
+function select(g = family, at = 0) {
   family = g; if (g.id === 'hockey' && !saved.grip) { grips(); return; }
-  backdrop(g); $('regrip').hidden = g.id !== 'hockey'; $('regrip').textContent = 'Fattning: ' + (GRIPS.find(q => q.id === saved.grip)?.name || ''); $('selT').textContent = g.pick; $('cards').dataset.n = g.levels.length;
-  $('cards').innerHTML = g.levels.map((l, i) => card(l, i, l.id, l.sport ? '' : l.kind, starRow(saved[l.id]?.stars || 0) + (saved[l.id]?.best ? `<u>${saved[l.id].best}</u>` : ''))).join('');
+  backdrop(g); $('regrip').hidden = g.id !== 'hockey'; $('regrip').textContent = 'Fattning: ' + (GRIPS.find(q => q.id === saved.grip)?.name || ''); $('selT').textContent = g.pick; 
+  pages($('cards'), g.levels.map((l, i) => card(l, i, l.id, l.sport ? '' : l.kind, starRow(saved[l.id]?.stars || 0) + (saved[l.id]?.best ? `<u>${saved[l.id].best}</u>` : ''))), at, g.id === 'block' ? ['Fler lägen', 'Banorna'] : ['Fler lägen', 'Tillbaka'], i => select(g, i), g.id === 'block' ? 3 : PER);
   $('selH').textContent = mode === 'cam' ? POINT : 'Klicka för att välja'; show('select'); sfx.music(true, THEMES.fest.scale);
 }
-$('cards').onclick = e => { const b = e.target.closest('.card'); if (b) { sfx.play('select'); begin(family.levels[+b.dataset.i]); } };
-$('games').onclick = e => { const b = e.target.closest('.card'); if (b) { sfx.play('select'); select(GAMES[+b.dataset.i]); } };
-$('quit').onclick = () => select();
+$('cards').onclick = e => { if (e.target.closest('.more')) return turn(); const b = e.target.closest('.card'); if (b) { sfx.play('select'); begin(family.levels[+b.dataset.i]); } };
+$('games').onclick = e => { if (e.target.closest('.more')) return turn(); const b = e.target.closest('.card'); if (b) { sfx.play('select'); select(GAMES[+b.dataset.i]); } };
+$('quit').onclick = () => select(family, pageOf());
+const pageOf = () => family.id === 'block' && family.levels.indexOf(current) >= 3 ? 1 : 0;
 $('swap').onclick = () => { sfx.play('select'); home(); };
 
 // ---------- tangentbord ----------
@@ -97,12 +106,12 @@ function sync() {
   game.input.duck = keys.has('ArrowDown'); game.input.x = (keys.has('ArrowRight') ? 1.5 : 0) - (keys.has('ArrowLeft') ? 1.5 : 0); }
 $('keys').onclick = () => { sfx.unlock(); mode = document.body.dataset.in = 'keys'; home(); };
 $('again').onclick = () => { sfx.play('select'); begin(); };
-$('pick').onclick = () => { sfx.play('select'); select(); };
+$('pick').onclick = () => { sfx.play('select'); select(family, pageOf()); };
 $('next').onclick = () => { sfx.play('select'); begin(family.levels[family.levels.indexOf(current) + 1]); };
 $('mute').onclick = () => { sfx.unlock(); const m = sfx.toggle(); $('mute').textContent = m ? 'Ljud av' : 'Ljud på'; if (!m) sfx.play('select'); };
 
-// ---------- pekaren: högerarmen styr, håll kvar för att välja ----------
-const pointer = createPointer(), DWELL_MS = 1300, OPEN_MS = 900; let over = null, held = 0, lastAim = 0, openFor = 0;
+// ---------- pekaren: ena handen styr, håll kvar för att välja ----------
+const pointer = createPointer(), DWELL_MS = 850, OPEN_MS = 900; let over = null, held = 0, lastAim = 0, openFor = 0;
 function hover(b) { if (b === over) return; over?.classList.remove('hot'); over = b; held = 0; b?.classList.add('hot'); if (b) sfx.play('hover'); }
 function cursorReset() { hover(null); openFor = 0; pointer.reset(); $('cursor').hidden = true; }
 function aim(lm, aspect, t) {
@@ -111,12 +120,12 @@ function aim(lm, aspect, t) {
   if (!p) { hover(null); return; }
   const x = p.x * innerWidth, y = p.y * innerHeight;
   c.style.transform = `translate(${Math.max(0, Math.min(innerWidth, x))}px,${Math.max(0, Math.min(innerHeight, y))}px)`;
-  // Bara en knapp som pekaren verkligen är på räknas. Den man redan är på släpper först en liten bit utanför kanten, så darrningar inte stör.
+  // Bara en knapp som pekaren verkligen är på räknas. Glider den strax utanför behålls knappen, men ringen står still tills handen är tillbaka.
   const on = (b, m) => { const r = b.getBoundingClientRect(); return x > r.left - m && x < r.right + m && y > r.top - m && y < r.bottom + m; };
-  const all = [...document.querySelectorAll(`#${document.body.dataset.mode} button`)].filter(b => !b.hidden);
-  hover(all.find(b => on(b, 0)) || (over && on(over, 6) ? over : null));
-  // Ringen fylls bara medan handen syns och är stilla på knappen.
-  if (over && p.live && openFor > OPEN_MS) held = Math.min(held + dt, p.still);
+  const all = [...document.querySelectorAll(`#${document.body.dataset.mode} button`)].filter(b => !b.hidden), at = all.find(b => on(b, 0));
+  hover(at || (over && on(over, innerHeight * 0.07) ? over : null));
+  // Ringen fylls bara medan handen syns och är stilla på knappen. Rör den sig lite backar ringen en bit i stället för att börja om.
+  if (over && at === over && p.live && openFor > OPEN_MS) held = p.still > 90 ? held + dt : Math.max(0, held - dt * 5);
   const u = over ? Math.min(1, held / DWELL_MS) : 0; c.style.setProperty('--p', u);
   if (u >= 1) { const b = over; cursorReset(); b.click(); }
 }
