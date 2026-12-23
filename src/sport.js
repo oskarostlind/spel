@@ -13,7 +13,7 @@ const GLOVE = { r: 0.56, z: -1.5, up: 1.45, reach: 0.95 };   // räddning räkna
 export function createSport(kit, ui, sfx) {
   const { THREE, renderer, canvas, cube, box, joint, mat, glow, shadow } = kit;
   const camera = new THREE.PerspectiveCamera(60, 16 / 9, 0.05, 160), arenas = {};
-  const S = { phase: 'idle', state: '', st: 0, t: 0, score: 0, goals: 0, tries: 0, hits: 0, hurt: 0, hearts: 5, combo: 0, best: 0, x: 0, jumpT: 9, hint: null, eta: null, res: [] };
+  const S = { phase: 'idle', state: '', st: 0, t: 0, score: 0, goals: 0, tries: 0, hits: 0, hurt: 0, hearts: 5, combo: 0, best: 0, x: 0, jumpT: 9, hint: null, eta: null, res: [], grip: 'right', foot: 'right' };
   const input = { x: 0, hands: null }; let A, K, G, level, crowdUp = 0, shake = 0, lastSec = 0, clock = 0, trail = [], idleT = 0;
 
   // ---------- figurer ----------
@@ -72,7 +72,7 @@ export function createSport(kit, ui, sfx) {
     a.gloves = ['left', 'right'].map((side, i) => { const g = joint(scene, 0, 1, GLOVE.z), s = i ? 1 : -1; if (ice && !i) { box(g, 0.62, 0.62, 0.16, 0, 0, 0, mat(0xffd23f)); box(g, 0.44, 0.44, 0.04, 0, 0, 0.1, mat(US)); } else { box(g, 0.44, 0.4, 0.2, 0, -0.04, 0, mat(US)); for (let k = 0; k < 4; k++) box(g, 0.1, 0.22, 0.16, -0.17 + k * 0.113, 0.24, 0, mat(0xffd23f)); box(g, 0.12, 0.24, 0.16, -s * 0.27, 0.04, 0, mat(0xffd23f)); } box(g, 0.24, 0.2, 0.24, 0, -0.32, 0.06, mat(0xffffff)); return g; });
     a.gear = joint(scene, 0, 0, 0); if (ice) { // skaftet går från bladet vid pucken upp till händerna
       const s = joint(a.gear, 0.1, 0.1, 0), dir = new THREE.Vector3(0.95, 1.15, 0.75).normalize(); s.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
-      box(s, 0.075, 1.9, 0.075, 0, 0.95, 0, mat(0xc98f56)); for (const y of [0.85, 1.35]) { box(s, 0.26, 0.24, 0.26, 0, y, 0, mat(US)); box(s, 0.28, 0.06, 0.28, 0, y + 0.12, 0, mat(0xffffff)); } box(a.gear, 0.62, 0.19, 0.09, -0.14, 0.1, 0, mat(DARK)); box(a.gear, 0.2, 0.195, 0.095, -0.2, 0.1, 0, mat(0xffffff)); } else { box(a.gear, 0.24, 0.62, 0.26, 0, 0.42, 0.1, mat(US)); box(a.gear, 0.25, 0.1, 0.27, 0, 0.62, 0.1, mat(0xffffff)); box(a.gear, 0.27, 0.18, 0.52, 0, 0.1, -0.04, mat(0xffd23f)); box(a.gear, 0.28, 0.05, 0.53, 0, 0.02, -0.04, mat(DARK)); }
+      box(s, 0.075, 1.9, 0.075, 0, 0.95, 0, mat(0xc98f56)); for (const y of [0.85, 1.35]) { box(s, 0.26, 0.24, 0.26, 0, y, 0, mat(US)); box(s, 0.28, 0.06, 0.28, 0, y + 0.12, 0, mat(0xffffff)); } box(a.gear, 0.62, 0.19, 0.09, -0.14, 0.1, 0, mat(DARK)); box(a.gear, 0.2, 0.195, 0.095, -0.2, 0.1, 0, mat(0xffffff)); } else a.boots = [-1, 1].map(s => { const f = joint(a.gear, s * 0.42, 0, -1.7); box(f, 0.24, 0.62, 0.26, 0, 0.42, 0.1, mat(US)); box(f, 0.25, 0.1, 0.27, 0, 0.62, 0.1, mat(0xffffff)); box(f, 0.27, 0.18, 0.52, 0, 0.1, -0.04, mat(0xffd23f)); box(f, 0.28, 0.05, 0.53, 0, 0.02, -0.04, mat(DARK)); return f; });
     a.men = Array.from({ length: 3 }, (_, i) => person(scene, { ice, shirt: THEM, skin: SKIN[i] })); a.bars = Array.from({ length: 3 }, () => { const g = joint(scene, 0, 0, 0); box(g, 6.4, 0.13, 0.13, 0, 0.42, 0, mat(0xc98f56)); for (let i = 0; i < 6; i++) box(g, 0.5, 0.17, 0.17, -2.75 + i * 1.1, 0.42, 0, glow(0xffd23f)); for (const s of [-1, 1]) { const m = person(g, { ice, shirt: THEM, skin: SKIN[s + 1] }); m.root.position.set(s * 3.6, 0, 0); m.root.rotation.y = -s * 0.9; } return g; });
     a.parts = inst(120, scene); a.pp = Array.from({ length: 120 }, () => ({ life: 0, p: new THREE.Vector3(), v: new THREE.Vector3(), s: 0 })); for (let i = 0; i < 120; i++) a.parts.setColorAt(i, C.set(0xffffff)); a.pi = 0;
     return a;
@@ -98,15 +98,17 @@ export function createSport(kit, ui, sfx) {
     if (lv.play === 'keeper') place({ goal: 0, shooter: 1, frame: 1, gloves: 1 }); else if (lv.play === 'header') place({ keeper: 1, spot: 1, shooter: 0 }); else if (lv.play === 'run') place({ goal: 0, gear: 1 }); else place({ keeper: lv.play === 'shoot', gear: 1, sight: 1 });
     rest();
   }
-  function rest() { A.ball.position.set(0, K.ball * (level.sport === 'hockey' ? 0.4 : 1), -2.2); fly = null; }
+  // Pucken ligger på den sida där klubban är: vänsterfattning (vänster hand längst ner) har den till vänster.
+  const side = () => S.grip === 'left' ? -1 : 1, spotX = () => level.sport === 'hockey' ? side() * 0.5 : 0;
+  function rest() { S.foot = 'right'; A.ball.position.set(spotX(), K.ball * (level.sport === 'hockey' ? 0.4 : 1), -2.2); fly = null; }
   function send(to, dur, arc, done, from = A.ball.position) { fly = { a: [from.x, from.y, from.z], b: to, dur, arc, u: 0, done }; }
 
   // ---------- skott: kroppen siktar i sidled, svingen eller sparken skjuter ----------
   const aimNow = () => clamp(S.x / 1.25, -1, 1) * (G.w / 2 - 0.35);
   // Siktet tas en stund före slaget, för kroppen vrids i själva svingen.
   const aimed = () => (trail.find(q => clock - q[0] < 0.24) || trail.at(-1) || [0, aimNow()])[1];
-  function strike() {
-    if (S.phase !== 'play' || S.state !== 'ready' || S.st < 0.6) return false;
+  function strike(foot) {
+    if (S.phase !== 'play' || S.state !== 'ready' || S.st < 0.6) return false; S.foot = foot || 'right';
     const x = aimed(), T = S.tgt, y = level.play === 'targets' ? T.y : 0.45 + Math.random() * (G.h - 1); idleT = 0; S.tries++; hint(null); set('shot'); sfx.play(K.hit); sfx.play('swing'); A.sight.position.x = x;
     if (level.play === 'targets') { const ok = Math.abs(x - T.x) < T.r; send([ok ? T.x : x, y, G.z + 0.05], 0.42, 0.25, () => { if (ok) { const gold = T.gold; cheer(gold ? 'GULD!' : ['PRICK!', 'TRÄFF!', 'MITT I!'][S.goals % 3], gold ? 30 : 10); sfx.play(gold ? 'gold' : 'pop'); burst(T.x, T.y, G.z + 0.3, [0xffffff, 0xe8503f, 0xffd23f], 26); newTarget(); } else { flop('BREDVID!'); } set('after'); }); return true; }
     // Målvakten hinner bara en bit åt sidan, så skott mot den tomma sidan går in.
@@ -160,7 +162,7 @@ export function createSport(kit, ui, sfx) {
     if (['ready', 'shot', 'after'].includes(S.state)) { shooting(dt); return; }
     if (S.state === 'intro' && S.st > 2.2) { set('skate'); S.gap = 0; S.sent = 0; }
     if (S.state !== 'skate') return;
-    A.ball.position.x = S.x * 0.9 + Math.sin(clock * 7) * 0.18; A.ball.position.z = -2.2; A.keeper.dive = null; S.glide = (S.glide || 0) + dt; if (S.glide > 0.55) { S.glide = 0; sfx.play('skate'); }
+    A.ball.position.x = S.x * 0.9 + spotX() + Math.sin(clock * 7) * 0.18; A.ball.position.z = -2.2; A.keeper.dive = null; S.glide = (S.glide || 0) + dt; if (S.glide > 0.55) { S.glide = 0; sfx.play('skate'); }
     S.gap -= dt; if (S.gap <= 0 && S.sent < 6) { // backen siktar dit spelaren är, så man måste flytta sig
       const jump = S.sent % 3 === 2, pool = jump ? A.bars : A.men, used = S.obs.map(o => o.o), o = pool.find(q => !used.includes(q)); if (o) { const x = clamp(S.x, -1.1, 1.1); S.obs.push({ o, jump, x, z: -24, free: x > 0.15 ? 'left' : x < -0.15 ? 'right' : 'side' }); S.sent++; S.gap = 2.3 - S.rush * 0.25; } }
     let next = null;
@@ -198,7 +200,11 @@ export function createSport(kit, ui, sfx) {
     if (fly) { fly.u += dt / fly.dur; const u = Math.min(1, fly.u), f = fly, w = u; A.ball.position.set(lerp(f.a[0], f.b[0], w), lerp(f.a[1], f.b[1], w) + Math.sin(u * Math.PI) * f.arc, lerp(f.a[2], f.b[2], w)); A.spin.rotation.x -= dt * (K === SPORTS.hockey ? 0 : 14); A.spin.rotation.y += dt * 9; if (u >= 1) { fly = null; f.done?.(); } }
     if (S.phase === 'play') PLAY[level.play](dt); moveKeeper(dt); A.drop.position.set(A.ball.position.x, 0.03, A.ball.position.z);
     // klubban eller foten vid bollen
-    if (A.gear.visible) { const u = S.state === 'shot' ? Math.min(1, S.st / 0.32) : 0, hockey = K === SPORTS.hockey, sw = u ? Math.sin(u * Math.PI) : 0, bx = S.state === 'skate' ? A.ball.position.x : S.state === 'ready' ? 0 : A.gear.position.x; A.gear.position.set(bx + (hockey ? 0.12 : 0.36 - sw * 0.25), sw * (hockey ? 0.35 : 0.5), hockey ? -2.02 - sw * 0.5 : -1.7 - sw * 0.9); A.gear.rotation.set(hockey ? 0 : sw * 1.1, hockey ? sw * 0.9 : 0, hockey ? -sw * 0.5 : 0); }
+    if (A.gear.visible) {
+      const u = S.state === 'shot' ? Math.min(1, S.st / 0.32) : 0, sw = u ? Math.sin(u * Math.PI) : 0;
+      if (K === SPORTS.hockey) { const d = side(); A.gear.scale.x = -d; A.gear.position.set((S.state === 'skate' ? A.ball.position.x : S.state === 'ready' || S.state === 'intro' ? spotX() : A.gear.position.x + d * 0.12) - d * 0.12, sw * 0.35, -2.02 - sw * 0.5); A.gear.rotation.set(0, -d * sw * 0.9, d * sw * 0.5); }
+      else A.boots.forEach((f, i) => { const s = i ? 1 : -1, k = (S.foot === 'left') === !i ? sw : 0; f.position.set(s * (0.42 - k * 0.3), k * 0.5, -1.7 - k * 0.9); f.rotation.x = k * 1.1; });
+    }
     crowdUp = Math.max(0, crowdUp - dt); A.crowd.forEach((g, i) => { g.position.y = Math.abs(Math.sin(clock * (crowdUp ? 11 : 2.2) + i * 2.1)) * (crowdUp ? 0.5 : 0.07); });
     A.pp.forEach((q, i) => { if (q.life > 0) { q.life -= dt; q.v.y -= 9 * dt; q.p.addScaledVector(q.v, dt); if (q.p.y < 0.06) { q.p.y = 0.06; q.v.multiplyScalar(0.5); } } PO.position.copy(q.p); PO.scale.setScalar(q.life > 0 ? q.s * Math.min(1, q.life * 4) : 0); PO.updateMatrix(); A.parts.setMatrixAt(i, PO.matrix); }); A.parts.instanceMatrix.needsUpdate = true;
     // kameran

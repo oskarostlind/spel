@@ -45,7 +45,7 @@ addEventListener('resize', game.resize);
 const ARENA_SCALE = { hockey: [196, 233, 262, 294, 349], fotboll: [262, 294, 330, 392, 440], tennis: [220, 247, 277, 330, 370], basket: [220, 262, 294, 330, 392] };
 function begin(level = current) {
   current = level; seenAt = performance.now(); family = GAMES.find(g => g.levels.includes(level)); clearTimeout(endTimer); game.showHero(null); $('feet').hidden = true;
-  if (level.sport) { game.stopPlay(); sport.stop(); sport = engines[level.sport]; game.use(sport); sportMoves.reset(); sport.start(level); sfx.music(true, ARENA_SCALE[level.sport]); return; }
+  if (level.sport) { game.stopPlay(); sport.stop(); sport = engines[level.sport]; game.use(sport); sport.S.grip = saved.grip || 'right'; sportMoves.reset(); sport.start(level); sfx.music(true, ARENA_SCALE[level.sport]); return; }
   sport.stop(); game.use(null); game.start(level); sfx.music(true, THEMES[level.theme].scale);
 }
 // Lugn bakgrund bakom menyerna.
@@ -57,8 +57,17 @@ function home() {
   $('games').innerHTML = GAMES.map((g, i) => card(g, i, g.thumb, '', `<i class="on">★</i> ${g.levels.reduce((n, l) => n + (saved[l.id]?.stars || 0), 0)}/${g.levels.length * 3}`)).join('');
   show('home'); sfx.music(true, THEMES.fest.scale);
 }
+// Hockeyn frågar en gång vilken hand som är längst ner på klubban. Svaret sparas och kan bytas i menyn.
+const GRIPS = [{ id: 'left', name: 'Vänster', desc: 'Vänster hand längst ner' }, { id: 'right', name: 'Höger', desc: 'Höger hand längst ner' }];
+function grips() {
+  backdrop(family); $('gripS').textContent = mode === 'cam' ? POINT : 'Klicka för att välja';
+  $('grips').innerHTML = GRIPS.map((g, i) => card(g, i, 'grip_' + g.id, '', '')).join(''); show('grip');
+}
+$('grips').onclick = e => { const b = e.target.closest('.card'); if (b) { sfx.play('select'); saved.grip = GRIPS[+b.dataset.i].id; store(); select(); } };
+$('regrip').onclick = () => { sfx.play('select'); grips(); };
 function select(g = family) {
-  family = g; backdrop(g); $('selT').textContent = g.pick; $('cards').dataset.n = g.levels.length;
+  family = g; if (g.id === 'hockey' && !saved.grip) { grips(); return; }
+  backdrop(g); $('regrip').hidden = g.id !== 'hockey'; $('regrip').textContent = 'Fattning: ' + (GRIPS.find(q => q.id === saved.grip)?.name || ''); $('selT').textContent = g.pick; $('cards').dataset.n = g.levels.length;
   $('cards').innerHTML = g.levels.map((l, i) => card(l, i, l.id, l.sport ? '' : l.kind, starRow(saved[l.id]?.stars || 0) + (saved[l.id]?.best ? `<u>${saved[l.id].best}</u>` : ''))).join('');
   $('selH').textContent = mode === 'cam' ? POINT : 'Klicka för att välja'; show('select'); sfx.music(true, THEMES.fest.scale);
 }
@@ -73,7 +82,7 @@ addEventListener('keydown', e => {
   if (e.code === 'Escape' && document.body.dataset.mode === 'play') { select(); return; }
   if (e.repeat || mode !== 'keys' || document.body.dataset.mode !== 'play' && e.code !== 'Space') return; keys.add(e.code);
   if (e.code === 'Space') { const st = document.body.dataset.mode; if (st === 'end') return begin(); if (st !== 'play') return; e.preventDefault(); if (current.sport) sport.strike(); else game.punch(alt++ % 2 ? 'left' : 'right'); }
-  if (current.sport) { if (e.code === 'ArrowUp') { e.preventDefault(); sport.jump(); } sync(); return; }
+  if (current.sport) { if (e.code === 'ArrowUp') { e.preventDefault(); sport.jump(); } if (current.strike === 'kick' && (e.code === 'KeyF' || e.code === 'KeyJ')) sport.strike(e.code === 'KeyF' ? 'left' : 'right'); sync(); return; }
   if (e.code === 'KeyF') game.punch('left'); if (e.code === 'KeyJ') game.punch('right');
   if (e.code === 'ArrowUp') { e.preventDefault(); game.jump(); } sync();
 });
@@ -191,7 +200,7 @@ function onPose(lm, world, aspect, t, clockNow) {
   const fw = Math.round(240 * aspect); if ($('fig').width !== fw) $('fig').width = fw;
   const was = !!moves.base, m = moves.update(lm, world, aspect, t), k = sportMoves.update(lm, aspect, t, document.body.dataset.mode !== 'play' || sport.S.state === 'intro'); drawFigure(lm);
   const st = document.body.dataset.mode;
-  if (st === 'home' || st === 'select' || st === 'end') { aim(lm, aspect, t); return; }
+  if (st === 'home' || st === 'select' || st === 'grip' || st === 'end') { aim(lm, aspect, t); return; }
   if (st === 'cal') { check(m, k, lm, t, was); return; }
   if (m.visible) seenAt = performance.now();
   if (current.sport) {
@@ -199,7 +208,7 @@ function onPose(lm, world, aspect, t, clockNow) {
     $('feet').hidden = !kicking || k.feet || !m.visible || S.phase !== 'play';
     if (current.strike === 'throw') { if (k.throw) log.push([t, 'throw', sport.strike()]); return; } // hopp och böjda knän hör till ett kast
     // Ett skott i hopp eller hukande är oftast något annat än ett skott.
-    if (kicking ? k.kick : k.swing && !m.duck && S.jumpT > 0.6) { log.push([t, kicking ? 'kick' : 'swing', sport.strike()]); }
+    if (kicking ? k.kick : k.swing && !m.duck && S.jumpT > 0.6) { log.push([t, kicking ? 'kick' : 'swing', sport.strike(kicking ? k.kick : undefined), k.kick]); }
     return;
   }
   game.input.x = m.x; game.input.duck = m.duck; if (m.jump) { game.jump(); log.push([t, 'jump']); } for (const p of m.punches) { game.punch(p); log.push([t, p]); }
