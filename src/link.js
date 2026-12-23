@@ -1,4 +1,4 @@
-// Äldre tv-webbläsare saknar at().
+// Tv-webbläsare från 2021 och 2022 läser den vanliga koden men saknar at().
 if (![].at) Object.defineProperty(Array.prototype, 'at', { value(i) { return this[i < 0 ? this.length + i : i]; }, writable: true, configurable: true });
 // Tv-läget: spelet körs på tv:n och mobilen är bara kamera. Mobilen skickar ledpunkter (siffror), aldrig bild.
 // Enheterna kopplas ihop med en tillfällig kod och pratar sedan direkt med varandra på hemmets nätverk (WebRTC).
@@ -55,7 +55,7 @@ export function createTv(on) {
       alive(); if (m.k === 'ping') { l.ctl.send(JSON.stringify({ k: 'pong', t: m.t })); state.rtt = m.rtt; } if (m.k === 'hello') on.hello(m);
     };
     l.ctl.onopen = () => l.ctl.send(JSON.stringify({ k: 'room', room }));
-    l.pc.onconnectionstatechange = () => { if (l.dead || l.pc.connectionState !== 'failed') return; if (l === next) { next = null; ask(); } };
+    l.pc.oniceconnectionstatechange = () => { if (l.dead || l.pc.iceConnectionState !== 'failed') return; if (l === next) { next = null; ask(); } };
   }
   async function ask() {
     const turn = ++asking; drop(next); const l = next = connect(), nr = id(); wire(l); const mine = () => !off && turn === asking && !l.dead && next === l;
@@ -91,7 +91,7 @@ export function createCam(on, hello) {
   }
   let used = null;
   async function again() { // tv:n lägger upp en ny adress i samma rum när kontakten bryts
-    if (busy || off || document.hidden || performance.now() - tried < (tried && l && l.pc.connectionState === 'connecting' ? 12000 : RETRY)) return; busy = true; tried = performance.now();
+    if (busy || off || document.hidden || performance.now() - tried < (tried && l && ['new', 'checking'].includes(l.pc.iceConnectionState) ? 12000 : RETRY)) return; busy = true; tried = performance.now();
     try { const o = await call({ op: 'join', room }); if (!off && !state.live && o.id !== used) { used = o.id; await open(o); } } catch { /* provar igen */ } busy = false;
   }
   function beat() {

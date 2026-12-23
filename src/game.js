@@ -14,8 +14,8 @@ const BOSS = {
 };
 
 export function createGame(canvas, ui, sfx) {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: false });
-  renderer.setPixelRatio(Math.min(globalThis.devicePixelRatio || 1, 1.5));
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: !globalThis.LEGACY, preserveDrawingBuffer: false });
+  renderer.setPixelRatio(Math.min(globalThis.devicePixelRatio || 1, globalThis.LEGACY ? 1 : 1.5));
   const scene = new THREE.Scene();
   scene.fog = new THREE.Fog(0xffffff, 24, 75);
   const camera = new THREE.PerspectiveCamera(60, 16 / 9, 0.05, 260);
@@ -116,10 +116,17 @@ export function createGame(canvas, ui, sfx) {
       const y = 12 + Math.round(Math.sin(x * 0.5) * 1.2 + Math.cos(z * 0.45) * 1.2); blocks.push([x, y, z, pick(ROCK)]);
       if (r() < 0.05) { const n = 1 + Math.floor(r() * 4), c = r() < 0.4 ? pick(P.caps) : 0; for (let k = 1; k <= n; k++) blocks.push([x, y - k, z, c || pick(ROCK)]); }
     }
-    const m = keep(new THREE.InstancedMesh(cube, GMAT, blocks.length));
+    // Äldre tv: bara blocksidor som kan synas ritas, en ruta per sida i stället för hela kuben. Samma bild, en bråkdel så mycket att räkna på.
+    const sides = [], full = new Set(globalThis.LEGACY ? blocks.map(b => b.slice(0, 3).join()) : []), open = (x, y, z) => !full.has([x, y, z].join());
+    if (globalThis.LEGACY) blocks.forEach(([x, y, z], i) => {
+      if (open(x, y, z + 1)) sides.push([i, 0, 0, 0, 0, 0.5]); if (y < 5 && open(x, y + 1, z)) sides.push([i, -Math.PI / 2, 0, 0, 0.5, 0]); if (y > 0.6 && open(x, y - 1, z)) sides.push([i, Math.PI / 2, 0, 0, -0.5, 0]);
+      if (x < 4 && open(x + 1, y, z)) sides.push([i, 0, Math.PI / 2, 0.5, 0, 0]); if (x > -4 && open(x - 1, y, z)) sides.push([i, 0, -Math.PI / 2, -0.5, 0, 0]);
+    });
+    const m = keep(globalThis.LEGACY ? new THREE.InstancedMesh(keep(new THREE.PlaneGeometry(1, 1)), GMAT, sides.length) : new THREE.InstancedMesh(cube, GMAT, blocks.length));
     if (P.lava) for (const sx of [-1, 1]) for (let z = -24; z <= 3; z++) { const o = new THREE.Mesh(cube, glow(P.water[(z + 30) % 3])); o.scale.set(1.3, 0.1, 1); o.position.set(sx * 4.4, 0.02, z); world.add(o); }
     const M = new THREE.Matrix4(), C = new THREE.Color();
-    blocks.forEach((b, i) => { M.makeTranslation(b[0], b[1], b[2]); m.setMatrixAt(i, M); m.setColorAt(i, C.set(b[3]).multiplyScalar(0.93 + r() * 0.12)); });
+    if (globalThis.LEGACY) { const tint = blocks.map(b => new THREE.Color(b[3]).multiplyScalar(0.93 + r() * 0.12)), E = new THREE.Euler(); sides.forEach(([i, rx, ry, dx, dy, dz], k) => { const b = blocks[i]; m.setMatrixAt(k, M.makeRotationFromEuler(E.set(rx, ry, 0)).setPosition(b[0] + dx, b[1] + dy, b[2] + dz)); m.setColorAt(k, tint[i]); }); }
+    else blocks.forEach((b, i) => { M.makeTranslation(b[0], b[1], b[2]); m.setMatrixAt(i, M); m.setColorAt(i, C.set(b[3]).multiplyScalar(0.93 + r() * 0.12)); });
     m.frustumCulled = false; world.add(m);
     for (const [x, z] of [[-6, -5], [6, -5], [-6, -12], [6, -12]]) {
       const l = new THREE.Mesh(cube, glow(P.crystal)); l.scale.setScalar(0.55); l.position.set(x * 0.88, 1.1, z + 0.9); l.rotation.set(0.6, 0.7, 0); l.userData.crystal = 1; world.add(l);

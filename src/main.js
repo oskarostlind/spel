@@ -283,7 +283,7 @@ $('linkBack').onclick = () => show('menu');
 $('asTv').onclick = () => {
   sfx.unlock(); if (tvLink) return; stayAwake(); show('pair'); $('pairS').textContent = 'Hämtar kod'; $('pairCode').textContent = ''; $('pairQr').innerHTML = '';
   tvLink = createTv({
-    frame: (lm, world, aspect, t) => { if (mode === 'cam') onPose(lm, world, aspect, t); },
+    frame: (lm, world, aspect, t) => { info.poses++; if (mode === 'cam') onPose(lm, world, aspect, t); },
     hello: m => { if (typeof m.test === 'string' && /^\w{1,64}$/.test(m.test)) rec.lend(m.test); },
     state: drawLink,
   }); tvLink.ask();
@@ -299,9 +299,30 @@ function drawLink(s) {
   $('pairAdr').textContent = location.host; const q = $('pairQr'); if (!s.code) q.innerHTML = '';
   else if (q.dataset.code !== s.code || !q.innerHTML) { const c = qrcode(0, 'M'); c.addData(`${location.origin}${location.pathname}#tv=${s.code}`); c.make(); q.innerHTML = c.createSvgTag({ scalable: true, margin: 3 }); q.dataset.code = s.code; }
 }
+// I testläget visar tv:n hur det går, så att skärmen kan fotas. Samma rad följer med i loggen.
+const BROWSER = (() => { const u = navigator.userAgent, v = r => u.match(r)?.[1]; return `${/Tizen/.test(u) ? 'Samsung' : /Web0S|webOS/.test(u) ? 'LG' : /Android/.test(u) ? 'Android' : 'Dator'} ${v(/Chrom\w+\/(\d+)/) ? 'Chrome ' + v(/Chrom\w+\/(\d+)/) : v(/Firefox\/(\d+)/) ? 'Firefox ' + v(/Firefox\/(\d+)/) : 'okänd'}`; })();
+let info = { from: 0, drawn: 0, poses: 0 };
+function report(now) {
+  info.drawn++; if (!info.from) info.from = now; const s = (now - info.from) / 1000; if (s < 1) return; const l = tvLink.state, fps = Math.round(info.drawn / s), cam = Math.round(info.poses / s); info = { from: now, drawn: 0, poses: 0 }; if (!rec.on) return;
+  const net = Number.isFinite(l.rtt) ? Math.max(1, Math.round(l.rtt / 2)) : '-'; $('rec').textContent = `Testläge. ${BROWSER}, ${innerWidth}x${innerHeight}, skärpa ${SHARP[sharp]}${globalThis.LEGACY ? ', äldre version' : ''}. ${l.live ? 'Direkt via wifi' : 'Ej kopplad'}, ${fps} bilder/s, kamera ${cam}/s, nät ${net} ms`;
+  rec.note = `tv=${BROWSER.replace(' ', '')} ${innerWidth}x${innerHeight} skarpa=${SHARP[sharp]} ritar=${fps} kamera=${cam} nat=${net}`.replace(/[^\w .=]/g, '');
+}
 // Orkar tv:n inte rita i full skärpa sänks den i steg, så att rörelserna inte släpar.
-const SHARP = [1.5, 1, 0.75, 0.5]; let sharp = 0, slow = 0, count = 0;
-function ease(dt) { slow += dt; count++; if (slow < 3) return; const fps = count / slow; slow = count = 0; if (fps < 40 && fps > 1 && !document.hidden && sharp < SHARP.length - 1) { do sharp++; while (sharp < SHARP.length - 1 && SHARP[sharp] >= (devicePixelRatio || 1)); game.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, SHARP[sharp])); game.resize(); } }
+const SHARP = [1.5, 1, 0.75, 0.5]; let sharp = globalThis.LEGACY ? 1 : 0, slow = 0, count = 0;
+function ease(dt) { slow += dt; count++; if (slow < 2) return; const fps = count / slow; slow = count = 0; if (fps >= 40 || document.hidden || sharp >= SHARP.length - 1) return;
+  do sharp++; while (sharp < SHARP.length - 1 && (SHARP[sharp] >= (devicePixelRatio || 1) || fps < 20)); setSharp(sharp); }
+function setSharp(i) { sharp = i; game.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, SHARP[i])); game.resize(); }
+// Provet på tv-sidan (/tv): hur många bilder i sekunden spelet hinner rita, i full och låg skärpa.
+async function bench() {
+  show('bench'); const out = [navigator.userAgent, `Skärm ${innerWidth}x${innerHeight}, ${globalThis.LEGACY ? 'äldre' : 'vanliga'} versionen`]; const say = t => { $('benchT').textContent = [...out, t].join('\n'); };
+  for (const [name, go] of [['Blockvärlden', () => { sport.stop(); game.use(null); game.start(LEVELS[0]); }], ['Hockey', () => { game.stopPlay(); sport = engines.hockey; game.use(sport); sport.start(GAMES.find(g => g.id === 'hockey').levels[0]); }]]) {
+    const row = []; go(); show('bench');
+    for (const i of [1, 3]) { setSharp(i); say(`${name}: mäter`); const n = await new Promise(done => { let from = 0, k = 0; const tick = t => { from ||= t + 700; if (t > from) k++; if (t > from + 2500) done(k / (t - from) * 1000); else requestAnimationFrame(tick); }; requestAnimationFrame(tick); }); row.push(`${Math.round(n)} bilder/s i ${i === 1 ? 'full' : 'låg'} skärpa`); }
+    out.push(`${name}: ${row.join(', ')}`);
+  }
+  sport.stop(); game.stopPlay(); game.use(null); setSharp(globalThis.LEGACY ? 1 : 0); say('Klart. Ta gärna en bild på den här skärmen.');
+}
+$('benchBack').onclick = () => { show('menu'); game.showHero('idle', 2.7); };
 // Mobilens sida
 let sentAt = 0;
 function sendPose(lm, world, aspect, t) {
@@ -336,8 +357,8 @@ function loop(now) {
   try { poll(now); } catch (e) { console.error(e); }
   // Långsamma telefoner räknar flera små steg per bild, så att tiden går lika fort för alla.
   if (mode === 'send') { prev = now; return; } // mobilen är bara kamera, så spelet ritas inte där
-  let dt = Math.min(0.25, (now - prev) / 1000); prev = now; if (tvLink) ease(dt); slide(dt); if (!away(performance.now())) for (; dt > 0; dt -= 0.05) game.step(Math.min(0.05, dt)); game.render();
+  let dt = Math.min(0.25, (now - prev) / 1000); prev = now; if (tvLink) { ease(dt); report(now); } slide(dt); if (!away(performance.now())) for (; dt > 0; dt -= 0.05) game.step(Math.min(0.05, dt)); game.render();
 }
 requestAnimationFrame(loop); ui.hearts(5); game.showHero('idle', innerWidth > innerHeight ? 2.7 : 0);
-linkHash(); addEventListener('hashchange', linkHash);
-window.__t = { get tvLink() { return tvLink; }, get camLink() { return camLink; }, sendPose, ease, get sharp() { return SHARP[sharp]; }, rec, away, slide, seen: v => { seenAt = v; }, LEVELS, GAMES, get sport() { return sport; }, sportMoves, home, sfx, select, game, moves, log, onPose, loadPose, resetCheck, check: () => ck, detect: (v, t) => landmarker.detectForVideo(v, t), stop: () => { auto = false; }, setMode: m => { mode = m; }, begin };
+linkHash(); addEventListener('hashchange', linkHash); if (location.hash === '#fart') { history.replaceState(null, '', location.pathname); bench(); }
+window.__t = { get tvLink() { return tvLink; }, get camLink() { return camLink; }, sendPose, ease, get sharp() { return SHARP[sharp]; }, rec, away, slide, seen: v => { seenAt = v; }, LEVELS, GAMES, get sport() { return sport; }, sportMoves, home, sfx, select, game, moves, log, onPose, loadPose, resetCheck, check: () => ck, detect: (v, t) => landmarker.detectForVideo(v, t), stop: () => { auto = false; }, resume: () => { auto = true; }, setMode: m => { mode = m; }, begin };

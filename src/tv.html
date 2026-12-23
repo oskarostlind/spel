@@ -1,0 +1,17 @@
+<!doctype html><html lang="sv"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Test av tv:n</title>
+<style>body{margin:0;padding:4vh 5vw;background:#231a3d;color:#fff8ea;font:22px/1.5 Arial,sans-serif}h1{color:#ffd23f;margin:0 0 .4em}td{padding:.15em 1.2em .15em 0}.ja{color:#9df5a8}.nej{color:#ff8fa3}a{display:inline-block;margin-top:.8em;padding:.6em 1.1em;background:#ffd23f;color:#231a3d;text-decoration:none;font-weight:bold}#ua{font-size:15px;opacity:.8;word-break:break-all}</style></head><body>
+<h1>Klarar tv:n spelet?</h1><table id="t"></table><p id="sum"></p><p id="ua"></p><a href="/#fart">Mät hur snabbt spelet går</a>
+<script>
+// Skrivet för mycket gamla webbläsare. Skickar ingenting någonstans.
+var bad=0;function row(n,ok,x,must){var r=document.createElement('tr');r.innerHTML='<td></td><td></td><td></td>';r.cells[0].textContent=n;r.cells[1].textContent=ok?'Ja':'Nej';r.cells[1].className=ok?'ja':'nej';r.cells[2].textContent=x||'';document.getElementById('t').appendChild(r);if(must&&!ok)bad++;sum()}
+function sum(t){document.getElementById('sum').textContent=bad?'Något som krävs saknas. Då får det bli kabel eller skärmspegling.':'Ser bra ut så här långt. Mät farten också.'}
+var gl=null,info='';try{gl=document.createElement('canvas').getContext('webgl2');var e=gl&&gl.getExtension('WEBGL_debug_renderer_info');info=e?gl.getParameter(e.UNMASKED_RENDERER_WEBGL):''}catch(x){}
+row('3D-grafik (WebGL2)',!!gl,info,1);
+var modern=true;try{new Function('var a;a??=1')}catch(x){modern=false}row('Ny kod',modern,modern?'':'Tv:n får den äldre versionen, det är okej');
+row('Ljud',!!(window.AudioContext||window.webkitAudioContext));row('Hålla skärmen vaken',!!navigator.wakeLock,navigator.wakeLock?'':'Skärmsläckaren kan slå till');row('Skärm',true,innerWidth+' x '+innerHeight+', täthet '+(window.devicePixelRatio||1));
+document.getElementById('ua').textContent=navigator.userAgent;
+// Riktig provkoppling inom tv:n
+(function(){var done=false,end=function(ok,x){if(done)return;done=true;row('Direktkontakt med mobilen (WebRTC)',ok,x,1)};if(!window.RTCPeerConnection)return end(false,'Saknas');
+try{var a=new RTCPeerConnection(),b=new RTCPeerConnection(),c=a.createDataChannel('x',{negotiated:true,id:1}),d=b.createDataChannel('x',{negotiated:true,id:1});a.onicecandidate=function(e){if(e.candidate)b.addIceCandidate(e.candidate)};b.onicecandidate=function(e){if(e.candidate)a.addIceCandidate(e.candidate)};d.onmessage=function(){end(true,'Provad inom tv:n')};c.onopen=function(){c.send('x')};
+a.createOffer().then(function(o){return a.setLocalDescription(o).then(function(){return b.setRemoteDescription(o)})}).then(function(){return b.createAnswer()}).then(function(o){return b.setLocalDescription(o).then(function(){return a.setRemoteDescription(o)})}).catch(function(x){end(false,String(x))});setTimeout(function(){end(false,'Finns men svarade inte')},6000)}catch(x){end(false,String(x))}})();
+</script></body></html>
