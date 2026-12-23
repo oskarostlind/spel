@@ -4,12 +4,14 @@ import { createMoves, framing } from './moves.js';
 import { createSound } from './sound.js';
 import { createPointer } from './pointer.js';
 import { createSport } from './sport.js';
+import { createTennis } from './tennis.js';
+import { createBasket } from './basket.js';
 import { createSportMoves } from './sportmoves.js';
 import { GAMES, LEVELS, starsFor } from './levels.js';
 import { THEMES } from './themes.js';
 
 const $ = id => document.getElementById(id), sfx = createSound();
-const HINT = { punch: 'SLÅ!', duck: 'DUCKA!', jump: 'HOPPA!', side: 'KLIV ÅT SIDAN!', left: 'VÄNSTER!', right: 'HÖGER!', shoot: 'SKJUT!', kick: 'SPARKA!', save: 'RÄDDA!' };
+const HINT = { punch: 'SLÅ!', duck: 'DUCKA!', jump: 'HOPPA!', side: 'KLIV ÅT SIDAN!', left: 'VÄNSTER!', right: 'HÖGER!', shoot: 'SKJUT!', kick: 'SPARKA!', save: 'RÄDDA!', swing: 'SVINGA!', throw: 'KASTA!', catch: 'FÅNGA!' };
 let mode = 'menu', current = LEVELS[0], family = GAMES[0], endTimer;
 let saved = {}; try { saved = JSON.parse(localStorage.getItem('mobbarenan') || '{}'); } catch { /* privat läge */ }
 const store = () => { try { localStorage.setItem('mobbarenan', JSON.stringify(saved)); } catch { /* privat läge */ } };
@@ -38,9 +40,9 @@ const ui = {
 };
 const game = createGame($('view'), ui, sfx), moves = createMoves(), sportMoves = createSportMoves();
 // Varje sport har en motor med samma gränssnitt. En ny sport kopplas in här och i GAMES i levels.js.
-const arena = createSport(game.kit, ui, sfx), engines = { hockey: arena, fotboll: arena }; let sport = arena;
+const arena = createSport(game.kit, ui, sfx), engines = { hockey: arena, fotboll: arena, tennis: createTennis(game.kit, ui, sfx), basket: createBasket(game.kit, ui, sfx) }; let sport = arena;
 addEventListener('resize', game.resize);
-const ARENA_SCALE = { hockey: [196, 233, 262, 294, 349], fotboll: [262, 294, 330, 392, 440] };
+const ARENA_SCALE = { hockey: [196, 233, 262, 294, 349], fotboll: [262, 294, 330, 392, 440], tennis: [220, 247, 277, 330, 370], basket: [220, 262, 294, 330, 392] };
 function begin(level = current) {
   current = level; seenAt = performance.now(); family = GAMES.find(g => g.levels.includes(level)); clearTimeout(endTimer); game.showHero(null); $('feet').hidden = true;
   if (level.sport) { game.stopPlay(); sport.stop(); sport = engines[level.sport]; game.use(sport); sportMoves.reset(); sport.start(level); sfx.music(true, ARENA_SCALE[level.sport]); return; }
@@ -78,7 +80,7 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => { keys.delete(e.code); if (mode === 'keys') sync(); });
 addEventListener('blur', () => { keys.clear(); if (mode === 'keys') sync(); });
 // I skottlägena glider siktet så länge pilen hålls nere och stannar kvar när den släpps.
-const slides = () => ['shoot', 'targets', 'run'].includes(current.play) && sport.S.state !== 'skate';
+const slides = () => ['shoot', 'targets', 'run', 'free', 'minute'].includes(current.play) && sport.S.state !== 'skate';
 function slide(dt) { if (mode === 'keys' && current.sport && document.body.dataset.mode === 'play' && slides()) sport.input.x = Math.max(-1.3, Math.min(1.3, sport.input.x + (keys.has('ArrowRight') - keys.has('ArrowLeft')) * dt * 1.7)); }
 function sync() {
   if (current.sport) { if (slides()) return; const k = c => keys.has(c), x = k('ArrowRight') - k('ArrowLeft'), y = k('ArrowUp') ? 0.75 : k('ArrowDown') ? -0.75 : k('Space') ? 0.95 : -0.2; sport.input.x = x * 1.1; sport.input.hands = { left: { x: x * 0.6 - 0.2, y }, right: { x: x * 0.6 + 0.2, y } }; return; }
@@ -187,7 +189,7 @@ $('skip').onclick = () => { if (mode === 'cam') home(); };
 const log = []; let seenAt = 0;
 function onPose(lm, world, aspect, t, clockNow) {
   const fw = Math.round(240 * aspect); if ($('fig').width !== fw) $('fig').width = fw;
-  const was = !!moves.base, m = moves.update(lm, world, aspect, t), k = sportMoves.update(lm, aspect, t); drawFigure(lm);
+  const was = !!moves.base, m = moves.update(lm, world, aspect, t), k = sportMoves.update(lm, aspect, t, document.body.dataset.mode !== 'play' || sport.S.state === 'intro'); drawFigure(lm);
   const st = document.body.dataset.mode;
   if (st === 'home' || st === 'select' || st === 'end') { aim(lm, aspect, t); return; }
   if (st === 'cal') { check(m, k, lm, t, was); return; }
@@ -195,6 +197,7 @@ function onPose(lm, world, aspect, t, clockNow) {
   if (current.sport) {
     const S = sport.S; sport.input.x = k.x; sport.input.hands = k.hands; if (m.jump) { sport.jump(); log.push([t, 'jump']); } const kicking = current.strike === 'kick';
     $('feet').hidden = !kicking || k.feet || !m.visible || S.phase !== 'play';
+    if (current.strike === 'throw') { if (k.throw) log.push([t, 'throw', sport.strike()]); return; } // hopp och böjda knän hör till ett kast
     // Ett skott i hopp eller hukande är oftast något annat än ett skott.
     if (kicking ? k.kick : k.swing && !m.duck && S.jumpT > 0.6) { log.push([t, kicking ? 'kick' : 'swing', sport.strike()]); }
     return;

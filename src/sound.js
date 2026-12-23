@@ -51,6 +51,8 @@ export function createSound() {
     cheer: () => { hiss(900, 1.5, 0.55, 0, 1500); hiss(1700, 1.2, 0.35, 0.1, 1100); notes([523, 659, 784, 1047], 0.09, 0.24); }, aww: () => { hiss(700, 0.8, 0.35, 0, 350); tone(300, 190, 0.5, 'triangle', 0.22); },
     whistle: () => { for (let i = 0; i < 5; i++) tone(2100, 2250, 0.05, 'square', 0.1, i * 0.045); }, horn: () => { for (const f of [175, 220, 262]) tone(f, f, 0.8, 'sawtooth', 0.16); },
     skate: () => hiss(4200, 0.14, 0.3, 0, 2200), tackle: () => { tone(110, 40, 0.3, 'square', 0.35); hiss(350, 0.25, 0.9); },
+    racket: () => { tone(620, 240, 0.09, 'triangle', 0.7); hiss(1700, 0.05, 0.8); },
+    bounce: () => { tone(150, 62, 0.12, 'sine', 0.7); hiss(420, 0.05, 0.35); }, rim: () => { tone(520, 470, 0.3, 'triangle', 0.4); tone(1310, 1240, 0.16, 'square', 0.08); hiss(1500, 0.04, 0.6); }, swish: () => { hiss(3600, 0.28, 0.7, 0, 1100); notes([784, 1047], 0.07, 0.25); }, catch: () => { hiss(900, 0.06, 0.9); tone(210, 110, 0.1, 'sine', 0.7); notes([659, 880], 0.07, 0.25); },
     hover: () => tone(880, 990, 0.05, 'triangle', 0.18), select: () => notes([659, 988], 0.07, 0.3), tick: () => tone(1100, 1100, 0.05, 'square', 0.14),
   };
   function music(on, scale) {

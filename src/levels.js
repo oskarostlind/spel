@@ -1,3 +1,5 @@
+import { TENNIS } from './tennis.js';
+import { BASKET } from './basket.js';
 // Banor och spellägen. En ny bana är en ny post här.
 // list: fasta fiender. gap = sekunder efter föregående, x = -1 vänster, 0 mitten, 1 höger.
 // gen(n, r): skapar fiende nummer n. time: hur länge spelet pågår.
@@ -51,6 +53,8 @@ export const GAMES = [
   { id: 'block', name: 'Blockvärlden', desc: 'Slå monster, ducka och hoppa', thumb: 'skog', pick: 'Välj bana', levels: LEVELS },
   { id: 'hockey', name: 'Hockey', desc: 'Skjut, rädda och åk förbi', thumb: 'h_straff', pick: 'Välj läge', levels: HOCKEY },
   { id: 'fotboll', name: 'Fotboll', desc: 'Sparka, nicka och stå i mål', thumb: 'f_straff', pick: 'Välj läge', levels: FOTBOLL },
+  { id: 'tennis', name: 'Tennis', desc: 'Svinga racketen, tre lägen', thumb: 't_match', pick: 'Välj läge', levels: TENNIS },
+  { id: 'basket', name: 'Basket', desc: 'Kasta i korgen och fånga pass', thumb: 'b_straff', pick: 'Välj läge', levels: BASKET },
 ];
 
 export function starsFor(level, S, won) {

@@ -11,25 +11,32 @@ export const KICK = {
 };
 // Klubbsving: båda händerna sveper åt samma håll framför kroppen. Mäts i sidled från axlarna, så att kliv inte räknas.
 export const SWING = { first: 0.75, second: 0.4, one: 0.9, ms: 330, cooldownMs: 700 };
+// Kast: båda händerna går från brösthöjd eller lägre till över huvudet i ett snabbt drag. Mäts från axlarna, så hopp och duck räknas inte.
+export const THROW = { low: -0.05, lowMs: 600, over: 0.1, top: 0.62, rise: 0.8, riseMs: 350, cooldownMs: 700 };
 const LS = 11, RS = 12, LW = 15, RW = 16, LH = 23, RH = 24, FOOT = { left: 27, right: 28 };
 const median = a => { const b = [...a].sort((x, y) => x - y); return b[b.length >> 1]; };
 export function createSportMoves(limits = {}) {
   const K = { ...KICK, ...limits };
-  let home, still, begun, hist, feet, lastKick, armed, x, hands, feetSeen, sweep, lastSwing;
-  function reset() { home = null; still = null; begun = false; hist = []; feet = []; lastKick = -1e9; armed = true; x = 0; hands = null; feetSeen = -1e9; sweep = []; lastSwing = -1e9; }
+  let home, still, hist, feet, lastKick, armed, x, hands, feetSeen, sweep, lastSwing, lifts, lastThrow, loaded;
+  function reset() { home = null; still = 0; hist = []; feet = []; lastKick = -1e9; armed = true; x = 0; hands = null; feetSeen = -1e9; sweep = []; lastSwing = -1e9; lifts = []; lastThrow = -1e9; loaded = false; }
   reset();
+  // settling: spelet har inte börjat än, så mitten får flyttas fritt.
   // Ger x (spelets meter, + är spelarens höger), hands ({x, y} från axlarna, + är höger och uppåt), kick, swing och feet (syns fötterna?).
-  function update(lm, aspect, t) {
-    const out = { x, hands, kick: null, swing: false, feet: t - feetSeen < 900 }, vis = i => (lm[i].visibility ?? 1) > 0.5;
+  function update(lm, aspect, t, settling = false) {
+    const out = { x, hands, kick: null, swing: false, throw: false, feet: t - feetSeen < 900 }, vis = i => (lm[i].visibility ?? 1) > 0.5;
     if (!lm || ![LS, RS, LH, RH].every(vis)) { feet = []; sweep = []; return out; }
     const hx = (lm[LH].x + lm[RH].x) / 2 * aspect, hy = (lm[LH].y + lm[RH].y) / 2, sx = (lm[LS].x + lm[RS].x) / 2 * aspect, sy = (lm[LS].y + lm[RS].y) / 2;
     hist.push({ t, hx, hy, T: Math.hypot(sx - hx, sy - hy) }); while (t - hist[0].t > 20000) hist.shift();
     const T = median(hist.slice(-45).map(h => h.T)) || 1;
-    // Utgångsläget är medianen under introt. Sedan följer det bara små rörelser nära mitten, så att siktet
-    // ligger kvar när spelaren står still åt sidan. Först efter lång tid på samma ställe flyttas mitten dit.
-    const now = median(hist.filter(h => t - h.t < 2000).map(h => h.hx)), dt = Math.min(200, t - (hist.at(-2)?.t ?? t)) / 1000;
-    if (home === null || t - hist[0].t < 2000 && !begun) home = now;
-    else { begun = true; const off = Math.abs(hx - home) / T; if (off < 0.25) { still = t; home += (now - home) * Math.min(1, dt * 0.05); } else if (t - (still ?? t) > 25000) home += (now - home) * Math.min(1, dt * 0.15); }
+    // Under introt är mitten där spelaren står just nu, så det gör inget om hen är på väg till sin plats.
+    // Sedan ligger mitten still, så att siktet inte glider när spelaren står kvar åt sidan. Den justeras bara sakta:
+    // mot mitten av det område spelaren rör sig över, eller efter lång tid på samma ställe.
+    const dt = Math.min(200, t - (hist.at(-2)?.t ?? t)) / 1000, recent = median(hist.filter(h => t - h.t < 500).map(h => h.hx));
+    if (home === null || settling) { home = recent; still = t; if (settling) hist = hist.filter(h => t - h.t < 1500); }
+    else {
+      const xs = hist.map(h => h.hx).sort((p, q) => p - q), lo = xs[xs.length * 0.05 | 0], hi = xs[xs.length * 0.95 | 0], off = Math.abs(hx - home) / T; if (off < 0.25) still = t;
+      if ((hi - lo) / T > 0.9 && t - hist[0].t > 5000) home += ((lo + hi) / 2 - home) * Math.min(1, dt * 0.12); else if (t - still > 25000) home += (recent - home) * Math.min(1, dt * 0.15);
+    }
     x += (Math.max(-2.4, Math.min(2.4, -(hx - home) / T * 1.6)) - x) * 0.5; out.x = x;
     const hand = i => (lm[i].visibility ?? 1) > 0.35 ? { x: -(lm[i].x * aspect - sx) / T, y: (sy - lm[i].y) / T } : null;
     out.hands = hands = { left: hand(LW) || hands?.left || null, right: hand(RW) || hands?.right || null };
@@ -44,6 +51,15 @@ export function createSportMoves(limits = {}) {
         if ((both || one) && t - lastSwing > SWING.cooldownMs) { out.swing = true; lastSwing = t; }
       }
     } else sweep = [];
+
+    // Händerna får sticka ut ovanför bilden, så länge armbågarna syns i axelhöjd eller högre.
+    const up = (w, e) => vis(w) || (lm[w].visibility ?? 1) > 0.35 ? (sy - lm[w].y) / T : lm[w].y < 0.05 && vis(e) && lm[e].y < sy + 0.1 * T ? Math.max(1, (sy - lm[w].y) / T) : null;
+    const l = up(LW, 13), r = up(RW, 14); if (l !== null && r !== null) {
+      const now = { t, l, r, y: Math.min(l, r), hi: Math.max(l, r) }; lifts.push(now); while (t - lifts[0].t > THROW.lowMs) lifts.shift();
+      if (now.hi < THROW.low) loaded = true; // händerna måste ner till bröstet mellan två kast
+      const top = Math.max(THROW.top, (sy - lm[0].y) / T + THROW.over), from = lifts.some(q => q.hi < THROW.low), fast = lifts.some(q => t - q.t <= THROW.riseMs && l - q.l > THROW.rise && r - q.r > THROW.rise);
+      if (loaded && from && fast && now.y > top && t - lastThrow > THROW.cooldownMs) { out.throw = true; lastThrow = t; loaded = false; }
+    }
 
     const ok = ['left', 'right'].every(s => vis(FOOT[s]) && lm[FOOT[s]].y < 1.02); if (!ok) { feet = []; return out; }
     feetSeen = t; out.feet = true;
