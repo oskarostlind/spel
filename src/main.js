@@ -198,7 +198,7 @@ $('skip').onclick = () => { if (mode === 'cam') home(); };
 const log = []; let seenAt = 0;
 function onPose(lm, world, aspect, t, clockNow) {
   const fw = Math.round(240 * aspect); if ($('fig').width !== fw) $('fig').width = fw;
-  const was = !!moves.base, m = moves.update(lm, world, aspect, t), k = sportMoves.update(lm, aspect, t, document.body.dataset.mode !== 'play' || sport.S.state === 'intro'); drawFigure(lm);
+  const was = !!moves.base, m = moves.update(lm, world, aspect, t), k = sportMoves.update(lm, aspect, t, document.body.dataset.mode !== 'play' || sport.S.state === 'intro', current.sport === 'tennis'); drawFigure(lm);
   const st = document.body.dataset.mode;
   if (st === 'home' || st === 'select' || st === 'grip' || st === 'end') { aim(lm, aspect, t); return; }
   if (st === 'cal') { check(m, k, lm, t, was); return; }
@@ -207,8 +207,8 @@ function onPose(lm, world, aspect, t, clockNow) {
     const S = sport.S; sport.input.x = k.x; sport.input.hands = k.hands; if (m.jump) { sport.jump(); log.push([t, 'jump']); } const kicking = current.strike === 'kick';
     $('feet').hidden = !kicking || k.feet || !m.visible || S.phase !== 'play';
     if (current.strike === 'throw') { if (k.throw) log.push([t, 'throw', sport.strike()]); return; } // hopp och böjda knän hör till ett kast
-    // Ett skott i hopp eller hukande är oftast något annat än ett skott.
-    if (kicking ? k.kick : k.swing && !m.duck && S.jumpT > 0.6) { log.push([t, kicking ? 'kick' : 'swing', sport.strike(kicking ? k.kick : undefined), k.kick]); }
+    // Skottet räknas även med böjda knän, för så står man i hockey.
+    if (kicking ? k.kick : k.swing) { log.push([t, kicking ? 'kick' : 'swing', sport.strike(kicking ? k.kick : undefined), k.kick]); }
     return;
   }
   game.input.x = m.x; game.input.duck = m.duck; if (m.jump) { game.jump(); log.push([t, 'jump']); } for (const p of m.punches) { game.punch(p); log.push([t, p]); }

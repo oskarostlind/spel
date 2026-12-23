@@ -108,7 +108,7 @@ export function createSport(kit, ui, sfx) {
   // Siktet tas en stund före slaget, för kroppen vrids i själva svingen.
   const aimed = () => (trail.find(q => clock - q[0] < 0.24) || trail.at(-1) || [0, aimNow()])[1];
   function strike(foot) {
-    if (S.phase !== 'play' || S.state !== 'ready' || S.st < 0.6) return false; S.foot = foot || 'right';
+    if (S.phase !== 'play' || S.state !== 'ready' || S.st < 0.25) return false; S.foot = foot || 'right';
     const x = aimed(), T = S.tgt, y = level.play === 'targets' ? T.y : 0.45 + Math.random() * (G.h - 1); idleT = 0; S.tries++; hint(null); set('shot'); sfx.play(K.hit); sfx.play('swing'); A.sight.position.x = x;
     if (level.play === 'targets') { const ok = Math.abs(x - T.x) < T.r; send([ok ? T.x : x, y, G.z + 0.05], 0.42, 0.25, () => { if (ok) { const gold = T.gold; cheer(gold ? 'GULD!' : ['PRICK!', 'TRÄFF!', 'MITT I!'][S.goals % 3], gold ? 30 : 10); sfx.play(gold ? 'gold' : 'pop'); burst(T.x, T.y, G.z + 0.3, [0xffffff, 0xe8503f, 0xffd23f], 26); newTarget(); } else { flop('BREDVID!'); } set('after'); }); return true; }
     // Målvakten hinner bara en bit åt sidan, så skott mot den tomma sidan går in.
@@ -121,7 +121,7 @@ export function createSport(kit, ui, sfx) {
     const one = level.play === 'targets', k = A.keeper; k.gx ??= 0;
     if (S.state === 'intro' && S.st > 2.2) { if (one) { newTarget(); A.target.visible = true; } sfx.play('whistle'); set('ready'); }
     if (S.state === 'ready') { idleT += dt; A.sight.position.x = aimNow(); if (S.st > 0.6 && (S.tries < 3 || idleT > 4)) hint(K.hint); if (idleT > 45 && !one) { end(false); return; } }
-    else if (S.state === 'after' && S.st > (one ? 0.35 : 1.4)) { k.dive = null; S.n++; if (level.play === 'run') { nextRush(); return; } if (level.tries && S.tries >= level.tries) { end(true); return; } rest(); set('ready'); }
+    else if (S.state === 'after' && S.st > (one ? 0.35 : 1.1)) { k.dive = null; S.n++; if (level.play === 'run') { nextRush(); return; } if (level.tries && S.tries >= level.tries) { end(true); return; } rest(); set('ready'); }
     A.sight.position.y = one && S.tgt ? S.tgt.y : G.h * 0.5; A.sight.position.z = G.z + 0.5; A.sight.visible = S.state === 'ready' || S.state === 'shot';
     if (one && S.state !== 'intro') { A.target.rotation.y = Math.sin(clock * 3) * 0.25; const left = level.time + 2.2 - S.t; clockTick(left); if (left <= 0 && S.state === 'ready') end(true); }
   }

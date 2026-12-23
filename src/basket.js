@@ -115,7 +115,7 @@ export function createBasket(kit, ui, sfx) {
     S.base = x; S.tgt = { x, gold: minute && S.goals % 5 === 4 }; gold(S.tgt.gold); trail = []; roll = fly = null; S.from = A.hoop.position.x; set('ready'); sfx.play('roll');
   }
   function strike() {
-    if (S.phase !== 'play' || S.state !== 'ready' || S.st < 0.5) return false;
+    if (S.phase !== 'play' || S.state !== 'ready' || S.st < 0.25) return false;
     const T = S.tgt, d = aimed(), x = T.x + d, m = Math.abs(d), sd = Math.sign(d) || 1, k = level.play === 'minute' ? 0.62 : 0.85; idleT = 0; S.tries++; hint(null); set('shot'); sfx.play('throw');
     if (m < HIT.in) { // ringen hjälper till lite: allt nära mitten hamnar i korgen
       const swish = m < HIT.swish, drop = () => { netT = 0; sfx.play('swish'); mark(true); const g = T.gold; if (swish) S.swishes++; cheer(g ? 'GULDBOLL!' : swish ? ['RAKT I!', 'PERFEKT!', 'SVISCH!'][S.goals % 3] : ['I KORGEN!', 'SNYGGT!', 'DEN SATT!'][S.goals % 3], g ? 40 : swish ? 20 : 10); if (g) sfx.play('gold'); if (S.combo % 3 === 0 || g || level.play === 'free') sfx.play('cheer'); burst(T.x, RIM.y - 0.2, RIM.z + 0.3, g ? [GOLD, 0xffffff] : [US, GOLD, 0xffffff], swish ? 34 : 18); send([T.x, 1.7, RIM.z], 0.28, 0, () => loose(0.3, -2, 1.2)); set('after'); };
