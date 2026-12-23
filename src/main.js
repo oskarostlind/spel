@@ -2,7 +2,7 @@ import { FilesetResolver, PoseLandmarker } from '@mediapipe/tasks-vision';
 import { createGame } from './game.js';
 import { createMoves, framing } from './moves.js';
 import { createSound } from './sound.js';
-import { createPointer } from './pointer.js';
+import { createPointer, raised, fit } from './pointer.js';
 import { createSport } from './sport.js';
 import { createTennis } from './tennis.js';
 import { createPingis } from './pingis.js';
@@ -117,8 +117,8 @@ $('tune').onclick = $('tune2').onclick = () => { sfx.unlock(); tunes(true); sfx.
 addEventListener('keydown', e => { if (e.code === 'KeyM' && !e.repeat && e.target.tagName !== 'INPUT') tunes(true); });
 
 // ---------- pekaren: ena handen styr, håll kvar för att välja ----------
-const pointer = createPointer(), DWELL_MS = 850, OPEN_MS = 900; let over = null, held = 0, lastAim = 0, openFor = 0;
-function hover(b) { if (b === over) return; over?.classList.remove('hot'); over = b; held = 0; b?.classList.add('hot'); if (b) sfx.play('hover'); }
+const pointer = createPointer(); pointer.use(saved.point); const DWELL_MS = 850, OPEN_MS = 900; let over = null, held = 0, lastAim = 0, openFor = 0;
+function hover(b) { if (b === over) return; over?.classList.remove('hot'); over = b; held = 0; b?.classList.add('hot'); if (b) { sfx.play('hover'); rec.event('på ' + b.textContent.slice(0, 9).trim(), undefined, lastAim); } }
 function cursorReset() { hover(null); openFor = 0; pointer.reset(); $('cursor').hidden = true; }
 function aim(lm, aspect, t) {
   const dt = Math.max(0, Math.min(100, t - lastAim)); lastAim = t; openFor += dt;
@@ -131,9 +131,9 @@ function aim(lm, aspect, t) {
   const all = [...document.querySelectorAll(`#${document.body.dataset.mode} button`)].filter(b => !b.hidden), at = all.find(b => on(b, 0));
   hover(at || (over && on(over, innerHeight * 0.07) ? over : null));
   // Ringen fylls bara medan handen syns och är stilla på knappen. Rör den sig lite backar ringen en bit i stället för att börja om.
-  if (over && at === over && p.live && openFor > OPEN_MS) held = p.still > 90 ? held + dt : Math.max(0, held - dt * 5);
+  if (over && at === over && p.live && openFor > OPEN_MS) held = p.still > 90 ? held + dt : Math.max(0, held - dt * 4);
   const u = over ? Math.min(1, held / DWELL_MS) : 0; c.style.setProperty('--p', u);
-  if (u >= 1) { const b = over; cursorReset(); b.click(); }
+  if (u >= 1) { const b = over; rec.event('val', undefined, t); cursorReset(); b.click(); }
 }
 
 // ---------- kamera ----------
@@ -174,7 +174,7 @@ function drawFigure(lm) { // bara en streckgubbe visas, aldrig själva kamerabil
   g.beginPath(); g.arc(X(lm[0]), Y(lm[0]), 13, 0, 7); g.fill();
 }
 // ---------- kamerakontroll: spelaren visar varje rörelse innan banan börjar ----------
-const FRAME = { none: ['Ställ dig framför kameran', 'Hela kroppen ska synas'], back: ['Backa lite', 'Både huvud och fötter ska synas'], closer: ['Kom lite närmare', 'Du är för långt bort'], up: ['Vinkla upp kameran', 'Huvudet hamnar utanför bilden'], down: ['Vinkla ner kameran', 'Benen hamnar utanför bilden'], goLeft: ['Kliv åt vänster', 'Ställ dig mitt i bilden'], goRight: ['Kliv åt höger', 'Ställ dig mitt i bilden'] };
+const FRAME = { none: ['Ställ dig framför kameran', 'Från huvudet till knäna ska synas'], back: ['Backa lite', 'Både huvud och knän ska synas'], closer: ['Kom lite närmare', 'Du är för långt bort'], up: ['Vinkla upp kameran', 'Huvudet hamnar utanför bilden'], down: ['Vinkla ner kameran', 'Benen hamnar utanför bilden'], goLeft: ['Kliv åt vänster', 'Ställ dig mitt i bilden'], goRight: ['Kliv åt höger', 'Ställ dig mitt i bilden'] };
 const STEPS = [
   { id: 'punch', name: 'Slag', title: 'Slå framåt', need: 3, tip: 'Slå snabbt i axelhöjd, som Kubbe', done: m => m.punches.length },
   { id: 'duck', name: 'Ducka', title: 'Ducka', need: 1, tip: 'Böj på knäna så att axlarna kommer ner', done: m => m.duck },
@@ -195,7 +195,7 @@ function nextStep(t) {
   ck.end = t + (miss.length ? 5000 : 2200); sfx.play('win');
 }
 function check(m, k, lm, t, was) {
-  if (ck.end) { if (t > ck.end) home(); return; }
+  if (ck.end) { if (t > ck.end) saved.point ? home() : aimStart(); return; }
   if (ck.i < 0) { // 1. rätt plats, 2. stå still
     let f = framing(lm); if (f && f !== 'none') { ck.tight ||= t; if (t - ck.tight > 18000) f = null; } // trångt rum: gå vidare ändå
     if (f !== ck.issue) { ck.issue = f; ck.since = t; }
@@ -203,13 +203,30 @@ function check(m, k, lm, t, was) {
     if (m.calibrated) { sfx.play('dodge'); nextStep(t); } else status('Stå still', m.progress, 'Alldeles strax klart');
     return;
   }
-  const s = STEPS[ck.i]; if (ck.pause) { if (t > ck.pause) { ck.pause = 0; nextStep(t); } return; }
+  if (STEPS[ck.i]?.id === 'kick' && !ck.pause && t - ck.t0 > 400 && !k.feet) { ck.res[ck.i] = 'skip'; nextStep(t); } // fötterna behövs bara i fotbollen
+  const s = STEPS[ck.i]; if (!s) return; if (ck.pause) { if (t > ck.pause) { ck.pause = 0; nextStep(t); } return; }
   const left = t - ck.t0; if (left < 350) return; // rörelsen från förra steget ska inte räknas
   if (s.done(m, k)) { ck.n += 1; sfx.play(s.id === 'punch' ? 'hit' : 'dodge'); drawSteps(); }
   if (ck.n >= s.need) { ck.res[ck.i] = 'ok'; status('Bra!', 1); drawSteps(); ck.pause = t + 900; return; }
   if (left > GIVE_UP_MS) { ck.res[ck.i] = 'miss'; nextStep(t); return; }
   status(s.title, ck.n / s.need, !m.visible ? 'Jag ser dig inte, kliv in i bilden' : left > TIP_MS ? s.tip : 'Gör som Kubbe');
 }
+// ---------- pekaren mot tv:n: peka på två punkter, så spelar det ingen roll var telefonen står ----------
+const SPOTS = [[0.14, 0.2], [0.86, 0.8]], AIM_MS = 900, AIM_GIVE_UP = 15000; let tv;
+function aimStart() { backdrop(GAMES[0]); game.showHero(null); show('aim'); tv = { got: [], from: 0, t0: 0, buf: [] }; aimSpot(); }
+function aimSpot(text) { const i = tv.got.length, [x, y] = SPOTS[i]; Object.assign($('spot').style, { left: x * 100 + '%', top: y * 100 + '%' }); $('spot').style.setProperty('--p', 0); $('aimT').textContent = i ? 'Peka nu nere till höger' : 'Peka på ringen'; $('aimS').textContent = text || 'Sträck armen mot tv:n och håll still'; }
+function aimStep(lm, aspect, t) {
+  tv.t0 ||= t; tv.from ||= t + (tv.got.length ? 500 : 900); const h = raised(lm, aspect), first = tv.got[0];
+  if (t - tv.t0 > AIM_GIVE_UP) { home(); return; }
+  if (!h || t < tv.from || first && (h.d !== first.d || h.rx - first.rx < 0.1 || h.down - first.down < 0.06)) tv.buf = [];
+  else { tv.buf.push({ ...h, t }); const mx = tv.buf.reduce((n, q) => n + q.rx, 0) / tv.buf.length, my = tv.buf.reduce((n, q) => n + q.down, 0) / tv.buf.length; if (Math.hypot(h.rx - mx, h.down - my) > 0.11) tv.buf = tv.buf.slice(-3); }
+  const n = tv.buf.length, held = n ? t - tv.buf[0].t : 0; $('spot').style.setProperty('--p', Math.min(1, held / AIM_MS)); if (held < AIM_MS || n < 5) return;
+  const late = tv.buf.slice(n >> 2), mid = k => late.map(q => q[k]).sort((a, b) => a - b)[late.length >> 1]; tv.got.push({ rx: mid('rx'), down: mid('down'), d: h.d }); tv.buf = []; tv.from = 0; tv.t0 = t; sfx.play('dodge');
+  if (tv.got.length < 2) { aimSpot(); return; }
+  const box = fit(...tv.got, SPOTS); if (!box) { tv.got = []; aimSpot('Det blev för nära varandra. Vi provar igen.'); return; }
+  saved.point = box; store(); pointer.use(box); rec.event(`tv ${Object.values(box).join('/')}`, undefined, t); sfx.play('win'); home();
+}
+$('aimSkip').onclick = () => home(); $('aimBtn').onclick = () => { sfx.play('select'); aimStart(); };
 $('skip').onclick = () => { if (mode === 'cam') home(); };
 const log = []; let seenAt = 0;
 let recPaired = false;
@@ -221,7 +238,8 @@ function onPose(lm, world, aspect, t, clockNow) {
   const fw = Math.round(240 * aspect); if ($('fig').width !== fw) $('fig').width = fw;
   const was = !!moves.base, m = moves.update(lm, world, aspect, t), k = sportMoves.update(lm, aspect, t, document.body.dataset.mode !== 'play' || sport.S.state === 'intro', current.sport === 'tennis'); drawFigure(lm);
   const st = document.body.dataset.mode;
-  if (st === 'home' || st === 'select' || st === 'grip' || st === 'end') { aim(lm, aspect, t); return; }
+  if (st === 'aim') { rec.frame(lm, aspect, t, { level: 'meny', state: 'sikte', st: 0 }); aimStep(lm, aspect, t); return; }
+  if (st === 'home' || st === 'select' || st === 'grip' || st === 'end') { rec.frame(lm, aspect, t, { level: 'meny', state: `${st} ${Math.round(held / DWELL_MS * 100)}%`, st: 0 }); aim(lm, aspect, t); return; }
   if (st === 'cal') { check(m, k, lm, t, was); return; }
   if (m.visible) seenAt = performance.now();
   if (current.sport) {

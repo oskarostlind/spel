@@ -27,10 +27,10 @@ export function framing(lm) {
   if (!lm) return 'none';
   const seen = i => (lm[i].visibility ?? 1) > 0.5, y = i => lm[i].y;
   if (![LS, RS, LH, RH].every(seen)) return 'none';
-  const top = y(NOSE), feet = Math.max(y(27), y(28)), T = Math.abs((y(LH) + y(RH) - y(LS) - y(RS)) / 2), x = (lm[LH].x + lm[RH].x) / 2;
-  if (T > 0.34 || (top < 0.06 && feet > 0.98)) return 'back';
+  const top = y(NOSE), knees = Math.max(y(25), y(26)), T = Math.abs((y(LH) + y(RH) - y(LS) - y(RS)) / 2), x = (lm[LH].x + lm[RH].x) / 2;
+  if (T > 0.38 || (top < 0.06 && knees > 0.96)) return 'back'; // fötterna behövs bara när man sparkar
   if (top < 0.06) return 'up';
-  if (feet > 1.0) return y(LH) > 0.9 ? 'down' : 'back';
+  if (knees > 1.0) return y(LH) > 0.9 ? 'down' : 'back';
   if (T < 0.1) return 'closer';
   if (x < 0.3) return 'goRight'; if (x > 0.7) return 'goLeft'; // bilden är ospeglad
   return null;
