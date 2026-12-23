@@ -7,9 +7,9 @@ const r = await bundle();
 // clamp(), min() och max() saknas där. Värdet för en liten tv-bild (1280x720) läggs före, och nyare webbläsare använder det sista.
 const px = v => { const m = v.trim().match(/^([\d.]+)(px|vw|vh|vmin)$/); return m ? m[1] * { px: 1, vw: 12.8, vh: 7.2, vmin: 7.2 }[m[2]] : 0; };
 const simple = val => val.replace(/\b(clamp|min|max)\((?=[\d.]+(?:px|vw|vh))((?:[^()]|\([^()]*\))+)\)/g, (_, f, args) => { const a = args.split(/,(?![^(]*\))/); if (f === 'clamp') return px(a[1]) > px(a[2]) ? a[2] : px(a[1]) < px(a[0]) ? a[0] : a[1]; return a.sort((x, y) => (px(x) - px(y)) * (f === 'min' ? 1 : -1))[0]; });
-const oldCss = css => css.replace(/([{;])([a-z-]+):([^;{}]*\b(?:clamp|min|max)\([^;{}]*)(?=[;}])/g, (all, pre, prop, val) => simple(val) === val ? all : `${pre}${prop}:${simple(val)};${prop}:${val}`);
-// Samma spel för tv-apparater med webbläsare från 2018 och framåt (Samsung 2020 = Chrome 69). Hämtas bara när den vanliga koden inte går att läsa.
-const legacy = await bundle({ target: 'chrome69', plugins: [{ name: 'enkel-css', setup: b => b.onLoad({ filter: /src[\\/](golf|bowling)\.js$/ }, f => ({ contents: simple(fs.readFileSync(f.path, 'utf8')) })) }], banner: { js: fs.readFileSync('src/polyfill.js', 'utf8') } });
+const oldCss = css => css.replace(/([{;])([a-z-]+):([^;{}]*\b(?:clamp|min|max)\([^;{}]*)(?=[;}])/g, (all, pre, prop, val) => simple(val) === val ? all : `${pre}${prop}:${simple(val)};${prop}:${val}`).replace(/([{;])gap:([^;{}]+)/g, '$1grid-gap:$2;gap:$2'); // gap hette grid-gap före Chrome 66
+// Samma spel för tv-apparater med webbläsare från 2017 och framåt (Samsung 2019 = Chrome 63, 2020 = Chrome 69). Hämtas bara när den vanliga koden inte går att läsa.
+const legacy = await bundle({ target: 'chrome63', plugins: [{ name: 'enkel-css', setup: b => b.onLoad({ filter: /src[\\/](golf|bowling)\.js$/ }, f => ({ contents: simple(fs.readFileSync(f.path, 'utf8')) })) }], banner: { js: fs.readFileSync('src/polyfill.js', 'utf8') } });
 const js = r.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
 const assets = [['a-loader', W + '.js'], ['a-wasm', W + '.wasm'], ['a-model', 'pose.task']].map(([i, p]) => `<script type="text/plain" id="${i}">${b64(p)}</script>`).join('\n');
 // Följer med i adresserna till assets, så att en tv eller mobil aldrig kör gammal kod ihop med en ny sida.

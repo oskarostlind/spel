@@ -31,6 +31,6 @@ Tv:ns eller datorns webbläsare kör spelet och mobilen är bara kamera. Tryck p
 - `api/pair.js`: byter anslutningsuppgifter via Vercels Runtime Cache. Koden gäller i högst tio minuter och förbrukas när mobilen kopplats. Inga rörelser går via servern.
 - Båda måste vara på samma nätverk. Ingen utomstående server används, så gästnät som skiljer enheterna åt fungerar inte.
 - Bryts kontakten pausas spelet och enheterna hittar tillbaka av sig själva.
-- Äldre tv-apparater får `assets/legacy.js` (samma kod byggd för Chrome 69, med `src/polyfill.js`) och en lättare blockvärld. Skärpan sänks av sig själv om tv:n inte hinner rita.
+- Äldre tv-apparater får `assets/legacy.js` (samma kod byggd för Chrome 63, alltså ungefär tv från 2019, med `src/polyfill.js`) och en lättare blockvärld. Skärpan sänks av sig själv om tv:n inte hinner rita.
 - `/tv` är en testsida som visar vad tv:ns webbläsare klarar och mäter farten. Med testläget på visar tv:n webbläsare, bilder per sekund och fördröjning längst ner.
 - Utan WebRTC i tv:ns webbläsare fungerar inte tv-läget. Då gäller kabel eller skärmspegling.
