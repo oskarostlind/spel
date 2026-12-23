@@ -19,6 +19,7 @@ export const SONGS = {
   bowling: { bpm: 102, key: 53, scale: MIX, swing: 0.3, a: [0, 0, 3, 0], b: [4, 3, 0, 4], c: [5, 1, 3, 4], beat: 'rock', bass: 'walk', comp: 'off', lead: 'reed', chord: 'organ', seed: 131 },
   golf: { bpm: 84, key: 55, scale: LYD, swing: 0.14, a: [0, 2, 5, 1], b: [3, 0, 1, 4], c: [5, 2, 3, 4], beat: 'shaker', bass: 'long', comp: 'arp', lead: 'marimba', chord: 'pad', seed: 149 },
   boxning: { bpm: 132, key: 52, scale: MIN, swing: 0, a: [0, 0, 5, 6], b: [5, 6, 0, 4], c: [3, 5, 6, 4], beat: 'rock', bass: 'eight', comp: 'stab', lead: 'pluck', chord: 'organ', seed: 163 },
+  dart: { bpm: 92, key: 48, scale: DOR, swing: 0.28, a: [0, 0, 3, 0], b: [3, 6, 0, 4], c: [5, 3, 1, 4], beat: 'hop', bass: 'walk', comp: 'off', lead: 'pluck', chord: 'organ', seed: 179 },
 };
 // Delarna: [ackord, takter, det som hörs]. d trummor, l lätta trummor, b bas, c ackord, p matta, m melodi, k svarsstämma, h melodin en oktav upp.
 const FORM = [['a', 4, 'pbl'], ['a', 8, 'dbcm'], ['b', 8, 'dbcpm'], ['a', 8, 'dbcmk'], ['c', 8, 'lbpk'], ['b', 8, 'dbcpmh'], ['a', 4, 'db'], ['a', 8, 'dbckm'], ['c', 4, 'pk'], ['b', 8, 'dbcpmk']];

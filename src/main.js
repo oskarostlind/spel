@@ -10,6 +10,7 @@ import { createBowling } from './bowling.js';
 import { createGolf } from './golf.js';
 import { createBasket } from './basket.js';
 import { createBoxning } from './boxning.js';
+import { createDart } from './dart.js';
 import { createSportMoves } from './sportmoves.js';
 import { createRec } from './rec.js';
 import { canLink, createTv, createCam } from './link.js';
@@ -17,7 +18,7 @@ import qrcode from 'qrcode-generator';
 import { GAMES, LEVELS, starsFor } from './levels.js';
 
 const $ = id => document.getElementById(id), sfx = createSound();
-const HINT = { punch: 'SLÅ!', duck: 'DUCKA!', jump: 'HOPPA!', side: 'KLIV ÅT SIDAN!', left: 'VÄNSTER!', right: 'HÖGER!', shoot: 'SKJUT!', kick: 'SPARKA!', save: 'RÄDDA!', swing: 'SVINGA!', golf: 'SVINGA!', putt: 'PUTTA!', roll: 'RULLA!', throw: 'KASTA!', catch: 'FÅNGA!' };
+const HINT = { punch: 'SLÅ!', duck: 'DUCKA!', jump: 'HOPPA!', side: 'KLIV ÅT SIDAN!', left: 'VÄNSTER!', right: 'HÖGER!', shoot: 'SKJUT!', kick: 'SPARKA!', save: 'RÄDDA!', swing: 'SVINGA!', golf: 'SVINGA!', putt: 'PUTTA!', roll: 'RULLA!', throw: 'KASTA!', catch: 'FÅNGA!', lift: 'LYFT PILEN', still: 'SIKTA OCH HÅLL STILLA', dart: 'KASTA!', fetch: 'SÄNK HANDEN, TA NY PIL', turn: 'VÄND BRÖSTET MOT TV:N' };
 let mode = 'menu', current = LEVELS[0], family = GAMES[0], endTimer;
 let saved = {}; try { saved = JSON.parse(localStorage.getItem('mobbarenan') || '{}'); } catch { /* privat läge */ }
 const store = () => { try { localStorage.setItem('mobbarenan', JSON.stringify(saved)); } catch { /* privat läge */ } };
@@ -40,15 +41,15 @@ const ui = {
     const stars = starsFor(level, S, won), old = saved[level.id] || { stars: 0, best: 0 }, record = S.score > old.best;
     saved[level.id] = { stars: Math.max(stars, old.stars), best: Math.max(S.score, old.best) }; store();
     sfx.music(false); sfx.play(stars ? 'win' : 'lose');
-    $('endT').textContent = level.sport ? (level.time ? 'Tiden är ute!' : !won && level.play === 'run' ? 'Nästan!' : ['Bra kämpat!', 'Bra spelat!', 'Grymt jobbat!', 'Mästare!'][stars]) : level.endless ? `Du klarade ${Math.floor(S.t)} sekunder!` : won ? (level.score === 'punch' ? 'Tiden är ute!' : 'Du klarade banan!') : 'Nästan!';
-    $('endS').textContent = `${S.score} poäng, ${level.sum ? level.sum(S) : S.hits + ' slag'}, bästa rad ${S.best}${record && old.best ? '. Nytt rekord!' : ''}`;
+    $('endT').textContent = level.title ? level.title(S, won) : level.sport ? (level.time ? 'Tiden är ute!' : !won && level.play === 'run' ? 'Nästan!' : ['Bra kämpat!', 'Bra spelat!', 'Grymt jobbat!', 'Mästare!'][stars]) : level.endless ? `Du klarade ${Math.floor(S.t)} sekunder!` : won ? (level.score === 'punch' ? 'Tiden är ute!' : 'Du klarade banan!') : 'Nästan!';
+    $('endS').textContent = `${S.score} poäng, ${level.sum ? level.sum(S) : S.hits + ' slag'}${level.tail ? ', ' + level.tail(S) : `, bästa rad ${S.best}`}${record && old.best ? '. Nytt rekord!' : ''}`;
     $('endStars').innerHTML = starRow(stars); $('next').hidden = family.levels.indexOf(level) >= family.levels.length - 1; $('next').textContent = level.sport ? 'Nästa läge' : 'Nästa bana'; $('pick').textContent = family.pick;
     clearTimeout(endTimer); endTimer = setTimeout(() => { show('end'); if (!level.sport) game.showHero(stars ? 'cheer' : 'idle', innerWidth > innerHeight ? -3 : 0); for (let i = 0; i < stars; i++) setTimeout(() => sfx.play('star'), 500 + i * 350); }, won ? 1400 : 700);
   },
 };
 const game = createGame($('view'), ui, sfx), moves = createMoves(), sportMoves = createSportMoves();
 // Varje sport har en motor med samma gränssnitt. En ny sport kopplas in här och i GAMES i levels.js.
-const arena = createSport(game.kit, ui, sfx), engines = { hockey: arena, fotboll: arena, tennis: createTennis(game.kit, ui, sfx), basket: createBasket(game.kit, ui, sfx), pingis: createPingis(game.kit, ui, sfx), bowling: createBowling(game.kit, ui, sfx), golf: createGolf(game.kit, ui, sfx), boxning: createBoxning(game.kit, ui, sfx) }; let sport = arena;
+const arena = createSport(game.kit, ui, sfx), engines = { hockey: arena, fotboll: arena, tennis: createTennis(game.kit, ui, sfx), basket: createBasket(game.kit, ui, sfx), pingis: createPingis(game.kit, ui, sfx), bowling: createBowling(game.kit, ui, sfx), golf: createGolf(game.kit, ui, sfx), boxning: createBoxning(game.kit, ui, sfx), dart: createDart(game.kit, ui, sfx) }; let sport = arena;
 addEventListener('resize', game.resize);
 function begin(level = current) {
   current = level; seenAt = performance.now(); family = GAMES.find(g => g.levels.includes(level)); clearTimeout(endTimer); game.showHero(null); $('feet').hidden = true;
@@ -109,7 +110,8 @@ addEventListener('keyup', e => { keys.delete(e.code); if (mode === 'keys') sync(
 addEventListener('blur', () => { keys.clear(); if (mode === 'keys') sync(); });
 // I skottlägena glider siktet så länge pilen hålls nere och stannar kvar när den släpps.
 const slides = () => (current.slide || ['shoot', 'targets', 'run', 'free', 'minute'].includes(current.play)) && sport.S.state !== 'skate';
-function slide(dt) { if (mode === 'keys' && current.sport && document.body.dataset.mode === 'play' && slides()) sport.input.x = Math.max(-1.3, Math.min(1.3, sport.input.x + (keys.has('ArrowRight') - keys.has('ArrowLeft')) * dt * 1.7)); }
+function slide(dt) { if (mode === 'keys' && current.sport && document.body.dataset.mode === 'play' && sport.keys) { sport.keys(keys.has('ArrowRight') - keys.has('ArrowLeft'), keys.has('ArrowUp') - keys.has('ArrowDown'), dt); return; }
+  if (mode === 'keys' && current.sport && document.body.dataset.mode === 'play' && slides()) sport.input.x = Math.max(-1.3, Math.min(1.3, sport.input.x + (keys.has('ArrowRight') - keys.has('ArrowLeft')) * dt * 1.7)); }
 function sync() {
   if (current.sport) { if (slides()) return; const k = c => keys.has(c), x = k('ArrowRight') - k('ArrowLeft'), y = k('ArrowUp') ? 0.75 : k('ArrowDown') ? -0.75 : k('Space') ? 0.95 : -0.2; sport.input.x = x * 1.1; sport.input.duck = k('ArrowDown'); sport.input.lean = x; sport.input.hands = { left: { x: x * 0.6 - 0.2, y }, right: { x: x * 0.6 + 0.2, y } }; return; }
   game.input.duck = keys.has('ArrowDown'); game.input.x = (keys.has('ArrowRight') ? 1.5 : 0) - (keys.has('ArrowLeft') ? 1.5 : 0); }
