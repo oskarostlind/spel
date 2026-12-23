@@ -22,6 +22,20 @@ export const LIMITS = {
 const NOSE = 0, LS = 11, RS = 12, LE = 13, RE = 14, LW = 15, RW = 16, LH = 23, RH = 24;
 const median = a => { const b = [...a].sort((x, y) => x - y); return b[b.length >> 1]; };
 
+// Står spelaren och kameran bra? Ger en kod för det som behöver ändras, eller null när allt syns.
+export function framing(lm) {
+  if (!lm) return 'none';
+  const seen = i => (lm[i].visibility ?? 1) > 0.5, y = i => lm[i].y;
+  if (![LS, RS, LH, RH].every(seen)) return 'none';
+  const top = y(NOSE), feet = Math.max(y(27), y(28)), T = Math.abs((y(LH) + y(RH) - y(LS) - y(RS)) / 2), x = (lm[LH].x + lm[RH].x) / 2;
+  if (T > 0.34 || (top < 0.06 && feet > 0.98)) return 'back';
+  if (top < 0.06) return 'up';
+  if (feet > 1.0) return y(LH) > 0.9 ? 'down' : 'back';
+  if (T < 0.1) return 'closer';
+  if (x < 0.3) return 'goRight'; if (x > 0.7) return 'goLeft'; // bilden är ospeglad
+  return null;
+}
+
 export function createMoves(limits = {}) {
   const K = { ...LIMITS, ...limits };
   let base, body, wrists, arms, lastSeen, duck, lastJump, jumpArmed, sideX, punched, armed, nextBase;

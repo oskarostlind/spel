@@ -99,6 +99,19 @@ export function createGame(canvas, ui, sfx) {
       const n = 3 + Math.floor(r() * 3);
       for (let k = 0; k < n; k++) blocks.push([sx, k + 0.5, z, pick(ROCK)]);
     }
+    // jättesvampar, blommor och en stenport längst bort
+    for (const [mx, mz, h, col] of [[-9, -9, 4, 0x6fd3c7], [10, -14, 5, 0xf2b84b], [-10, -20, 6, 0xc88bf0], [8, -6, 3, 0x6fd3c7]]) {
+      const g = Math.max(0, height(mx, mz));
+      for (let k = 0; k < h; k++) blocks.push([mx, g + 0.5 + k, mz, 0xf6e7d0]);
+      for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) if (Math.abs(a) + Math.abs(b) < 4) blocks.push([mx + a, g + h + 0.5 - (Math.max(Math.abs(a), Math.abs(b)) === 2 ? 1 : 0), mz + b, (a * 3 + b * 5) % 4 === 0 ? 0xfff3dc : col]);
+    }
+    for (let k = 0; k < 8; k++) for (const sx of [-5, 5]) { blocks.push([sx, k + 0.5, -27, pick(ROCK)]); if (k % 3 === 1) blocks.push([sx, k + 0.5, -26, 0x7df5e6]); }
+    for (let x = -6; x <= 6; x++) for (let k = 0; k < 2; k++) if (!(k && x % 2)) blocks.push([x, 8.5 + k, -27, k ? 0x4f9d7e : pick(ROCK)]);
+    // svävande öar
+    for (const [ix, iy, iz, n] of [[-19, 17, -34, 4], [17, 20, -40, 5], [2, 23, -45, 3]])
+      for (let k = 0; k <= n; k++) for (let a = -n; a <= n; a++) for (let b = -n; b <= n; b++) if (a * a + b * b < (n - k) * (n - k) + 0.6 + r() * 1.5) {
+        blocks.push([ix + a, iy - k, iz + b, k ? pick(ROCK) : pick(MOSS)]); if (!k && r() < 0.12) blocks.push([ix + a, iy + 1, iz + b, 0xe8795a]);
+      }
     const m = new THREE.InstancedMesh(cube, new THREE.MeshLambertMaterial({ map: GROUND }), blocks.length);
     const M = new THREE.Matrix4(), C = new THREE.Color();
     blocks.forEach((b, i) => { M.makeTranslation(b[0], b[1], b[2]); m.setMatrixAt(i, M); m.setColorAt(i, C.set(b[3]).multiplyScalar(0.93 + r() * 0.12)); });
@@ -106,6 +119,20 @@ export function createGame(canvas, ui, sfx) {
     for (const [x, z] of [[-6, -5], [6, -5], [-6, -12], [6, -12]]) {
       const l = new THREE.Mesh(cube, glow(0x7df5e6)); l.scale.setScalar(0.55); l.position.set(x * 0.88, 1.1, z + 0.9); l.rotation.set(0.6, 0.7, 0); l.userData.crystal = 1; scene.add(l);
     }
+  }
+  // små block: blommor, moln, vattenfall och eldflugor
+  const bits = { clouds: [], water: [], flies: [] };
+  {
+    const r = rng(41), put = (x, y, z, w, h, d, material) => { const o = new THREE.Mesh(cube, material); o.position.set(x, y, z); o.scale.set(w, h, d); scene.add(o); return o; };
+    const PETAL = [0xfff3dc, 0xffd23f, 0xff8fa3, 0x8fd8ff], fl = new THREE.InstancedMesh(cube, new THREE.MeshLambertMaterial(), 180), M = new THREE.Matrix4(), C = new THREE.Color();
+    for (let i = 0; i < 90; i++) { const sx = r() < 0.5 ? -1 : 1, x = sx * (4.4 + r() * 2.4), z = -1 - r() * 21, h = 0.18 + r() * 0.2;
+      fl.setMatrixAt(i * 2, M.makeScale(0.05, h, 0.05).setPosition(x, h / 2, z)); fl.setColorAt(i * 2, C.set(0x2f7f62)); fl.setMatrixAt(i * 2 + 1, M.makeScale(0.17, 0.12, 0.17).setPosition(x, h + 0.05, z)); fl.setColorAt(i * 2 + 1, C.set(PETAL[Math.floor(r() * 4)])); }
+    scene.add(fl);
+    const cm = new THREE.MeshBasicMaterial({ color: 0xffd3b8, transparent: true, opacity: 0.85, fog: false });
+    for (let i = 0; i < 9; i++) { const x = -70 + i * 17, y = 30 + r() * 14, z = -90 - r() * 20; for (let k = 0; k < 3; k++) bits.clouds.push(put(x + k * 4 - 4, y + (k === 1 ? 1.5 : 0), z, 7 - k, 2.5, 5, cm)); }
+    const wm = [0x7fd8f0, 0xa5e8f7, 0x5cc4e4].map(c => new THREE.MeshLambertMaterial({ color: c, transparent: true, opacity: 0.85 }));
+    for (let i = 0; i < 22; i++) { const o = put(-19 + (i % 2 ? 0.55 : -0.55), 0, -29.6, 1, 1.5, 0.5, wm[i % 3]); o.userData.o = i / 22; bits.water.push(o); }
+    for (let i = 0; i < 16; i++) { const o = put(0, 0, 0, 0.07, 0.07, 0.07, glow(0xfff06a)); o.userData = { x: (r() < 0.5 ? -1 : 1) * (3.6 + r() * 4), y: 0.8 + r() * 2.4, z: -2 - r() * 16, p: r() * 9 }; bits.flies.push(o); }
   }
   const crystals = scene.children.filter(o => o.userData.crystal);
 
@@ -181,6 +208,36 @@ export function createGame(canvas, ui, sfx) {
     const w = mat(0xfff6e2); box(p, 0.62, 0.13, 0.13, 0, 0, 0, w);
     for (const s of [-1, 1]) for (const k of [-1, 1]) box(p, 0.17, 0.17, 0.17, s * 0.33, k * 0.09, 0, w);
   }
+
+  // ---------- Kubbe, spelets egen hjälte: luva med två knoppar, halsduk och stora vantar ----------
+  const hero = { root: new THREE.Group(), move: 'idle', t: 0, x: 0 };
+  {
+    const R = hero.root, b = hero.body = joint(R, 0, 0, 0), jacket = mat(0x3f6fd8), hood = mat(0x2fa88a), mitt = mat(0xffd23f), cream = mat(0xffe9cf), boot = mat(0x5b3f56);
+    hero.legs = [-1, 1].map(s => { const l = joint(b, s * 0.2, 0.5, 0); box(l, 0.28, 0.36, 0.3, 0, -0.16, 0, mat(0x2d3a66)); box(l, 0.32, 0.18, 0.42, 0, -0.41, 0.05, boot); return l; });
+    const t = hero.torso = joint(b, 0, 0.5, 0);
+    box(t, 0.74, 0.62, 0.46, 0, 0.31, 0, jacket); box(t, 0.12, 0.5, 0.02, 0, 0.3, 0.24, mat(0xffffff)); box(t, 0.76, 0.1, 0.48, 0, 0.05, 0, boot);
+    box(t, 0.84, 0.2, 0.58, 0, 0.66, 0, mat(0xf0743e)); hero.scarf = joint(t, 0.3, 0.62, -0.26); box(hero.scarf, 0.2, 0.6, 0.08, 0, -0.28, 0, mat(0xf0743e));
+    const h = hero.head = joint(t, 0, 0.74, 0);
+    box(h, 0.98, 0.82, 0.8, 0, 0.42, -0.04, hood); box(h, 0.74, 0.54, 0.1, 0, 0.36, 0.36, cream); box(h, 1.04, 0.14, 0.86, 0, 0.8, -0.02, mat(0x25876f));
+    for (const s of [-1, 1]) { box(h, 0.16, 0.26, 0.16, s * 0.34, 0.98, 0, hood); box(h, 0.22, 0.2, 0.22, s * 0.34, 1.18, 0, glow(0xffe27a)); box(h, 0.13, 0.13, 0.03, s * 0.3, 0.2, 0.41, mat(0xff9d8a)); }
+    hero.eyes = [-1, 1].map(s => box(h, 0.12, 0.2, 0.03, s * 0.17, 0.42, 0.42, glow(DARK))); box(h, 0.2, 0.06, 0.03, 0, 0.2, 0.42, glow(DARK));
+    hero.arms = [-1, 1].map(s => { const a = joint(t, s * 0.47, 0.52, 0); box(a, 0.22, 0.4, 0.24, 0, -0.18, 0, jacket); box(a, 0.26, 0.08, 0.28, 0, -0.38, 0, mat(0xffffff)); box(a, 0.32, 0.3, 0.32, 0, -0.54, 0, mitt); return a; });
+    shadow(R, 1.3); R.position.set(0, 0, -3.9); R.visible = false; scene.add(R);
+  }
+  function stepHero(dt) {
+    const H = hero; if (!H.root.visible) return; H.t += dt; const c = H.t % 1.5 / 1.5, up = Math.sin(clamp((c - 0.25) / 0.45, 0, 1) * Math.PI);
+    let y = 0, sq = 1, tx = 0, aL = [0.12, -0.12], aR = [0.12, 0.12], lean = 0;
+    if (H.move === 'idle') { aR = [0, 2.5 + Math.sin(H.t * 7) * 0.3]; sq = 1 + Math.sin(H.t * 2.4) * 0.015; }
+    if (H.move === 'punch') { const u = H.t % 0.9 / 0.45, k = Math.sin(clamp((u % 1) / 0.7, 0, 1) * Math.PI), g = -0.9; aL = [g - (u < 1 ? k * 0.7 : 0), -0.05]; aR = [g - (u >= 1 ? k * 0.7 : 0), 0.05]; lean = (u < 1 ? 1 : -1) * k * 0.45; H.reach = u < 1 ? [k, 0] : [0, k]; } else H.reach = [0, 0];
+    if (H.move === 'duck') { sq = 1 - Math.min(1, up * 1.7) * 0.42; aL = aR = [-0.8 * up, 0]; }
+    if (H.move === 'jump') { y = up * 0.7; sq = c < 0.25 ? 1 - Math.sin(c * 4 * Math.PI) * 0.18 : 1 + up * 0.05; aL = [0, -2.4 * up]; aR = [0, 2.4 * up]; }
+    if (H.move === 'left' || H.move === 'right') { tx = (H.move === 'left' ? -1 : 1) * ease(up * 1.4) * 1.2; y = Math.abs(Math.sin(up * Math.PI)) * 0.12; }
+    if (H.move === 'cheer') { y = Math.abs(Math.sin(H.t * 6)) * 0.3; aL = [0, -2.6]; aR = [0, 2.6]; }
+    H.body.position.y = y; H.x += (tx - H.x) * Math.min(1, dt * 14); H.root.position.x = (H.side || 0) + H.x; H.body.scale.set(1 / Math.sqrt(sq), sq, 1 / Math.sqrt(sq)); H.torso.rotation.y = lean;
+    [aL, aR].forEach((a, i) => { H.arms[i].rotation.set(a[0], 0, a[1]); H.arms[i].position.z = H.reach[i] * 0.45; });
+    H.legs[0].rotation.x = H.move === 'jump' ? -up * 0.5 : 0; H.scarf.rotation.x = 0.2 + Math.sin(H.t * 3) * 0.12; const blink = H.t % 3.1 < 0.12 ? 0.15 : 1; for (const e of H.eyes) e.scale.y = 0.2 * blink;
+  }
+  function showHero(move, side = 0) { hero.root.visible = !!move; if (move && move !== hero.move) hero.t = 0; hero.move = move || 'idle'; hero.side = side; }
 
   // ---------- spelarens nävar ----------
   const fists = {};
@@ -374,6 +431,7 @@ export function createGame(canvas, ui, sfx) {
     S.shots = S.shots.filter(s => !s.dead);
 
     for (const f of Object.values(fists)) {
+      f.g.visible = S.phase === 'play';
       f.t += dt; const u = f.t < 0.09 ? f.t / 0.09 : Math.max(0, 1 - (f.t - 0.09) / 0.22), aim = clamp(f.aim ?? 0, -1.5, 1.5);
       f.g.position.set(f.s * 0.55 - f.s * 0.38 * u + aim * 0.22 * u, -0.5 + 0.34 * u + Math.sin(clock * 2 + f.s) * 0.012, -0.95 - 0.95 * u); f.g.rotation.z = f.s * -0.5 * u;
       if (u === 0) f.aim = 0;
@@ -383,6 +441,10 @@ export function createGame(canvas, ui, sfx) {
       if (q.life > 0) { q.life -= dt; q.v.y -= 12 * dt; q.p.addScaledVector(q.v, dt); if (q.p.y < 0.08) { q.p.y = 0.08; q.v.set(q.v.x * 0.6, -q.v.y * 0.35, q.v.z * 0.6); } }
       M.position.copy(q.p); M.rotation.set(q.r, q.r * 2, 0); M.scale.setScalar(q.life > 0 ? q.s * Math.min(1, q.life * 4) : 0); M.updateMatrix(); pm.setMatrixAt(i, M.matrix);
     }); pm.instanceMatrix.needsUpdate = true;
+    for (const c of bits.clouds) { c.position.x += dt * 0.5; if (c.position.x > 85) c.position.x -= 165; }
+    for (const w of bits.water) { const u = (w.userData.o + clock * 0.22) % 1; w.position.y = 16.5 - u * 16; w.position.z = -29.6 + u * 0.8; }
+    for (const f of bits.flies) { const u = f.userData; f.position.set(u.x + Math.sin(clock * 0.7 + u.p) * 0.8, u.y + Math.sin(clock * 1.3 + u.p * 2) * 0.4, u.z + Math.cos(clock * 0.5 + u.p) * 0.8); f.visible = Math.sin(clock * 3 + u.p) > -0.4; }
+    stepHero(dt);
     crystals.forEach((c, i) => { c.rotation.y = clock * 0.8 + i; c.position.y = 1.1 + Math.sin(clock * 1.7 + i) * 0.12; });
 
     S.shake = Math.max(0, S.shake - dt * 1.6);
@@ -392,5 +454,5 @@ export function createGame(canvas, ui, sfx) {
   }
   const render = () => renderer.render(scene, camera);
   step(0.001);
-  return { S, input, step, render, resize, start, punch, jump, renderer, scene, camera, spawn };
+  return { S, input, step, render, resize, start, punch, jump, showHero, burst, renderer, scene, camera, spawn };
 }

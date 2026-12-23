@@ -4,6 +4,7 @@ Rörelsestyrt spel: slå, ducka, hoppa och kliv åt sidan framför kameran. Kame
 
 - `npm install`, sedan `npm run build`. Ger `dist/mobbarenan.html` (en fil att öppna direkt) och `dist/web` (för publicering på Vercel).
 - Banan ligger i `LEVEL` högst upp i `src/game.js`, en rad per fiende.
+- Kamerakontrollen före start ligger i `STEPS` i `src/main.js`.
 - Gränserna för rörelserna ligger i `LIMITS` högst upp i `src/moves.js`.
 
 Bygget hämtar kroppsmodellen `pose.task` från Google första gången.
