@@ -14,9 +14,18 @@ Rörelsestyrd spelsamling: Blockvärlden, hockey, fotboll, tennis, basket, pingi
 Bygget hämtar kroppsmodellen `pose.task` från Google första gången.
 
 ## Licenser (allt gratis)
-three.js: MIT. MediaPipe Tasks Vision: Apache 2.0. Typsnittet Pixelify Sans: OFL 1.1.
+three.js: MIT. qrcode-generator: MIT. @vercel/functions: Apache 2.0. MediaPipe Tasks Vision: Apache 2.0. Typsnittet Pixelify Sans: OFL 1.1.
 Figurer, texturer, bana och ljud är egna och skapas i kod. Inget är hämtat från Minecraft.
 
 ## Testläge
 
 Avstängt för alla utom enheter som öppnat testlänken (`#test=nyckel`) eller skrivit koden under Testläge på startsidan (miljövariabeln `TEST_CODE`). Skickar händernas, axlarnas, höfternas och fötternas lägen medan de rör sig, och vad spelet tolkade, till `api/rec.js`. Aldrig bild, ljud eller namn. Datat hamnar i projektets körlogg på Vercel, som bara ägaren kan läsa och som raderas av sig själv. Knappen Testläge på startsidan stänger av det.
+
+## Tv-läget (mobilen är kamera)
+
+Tv:ns eller datorns webbläsare kör spelet och mobilen är bara kamera. Tryck på "Spela på tv" på båda, "Visa spelet här" på tv:n, och skriv koden på mobilen (eller läs av rutan).
+
+- `src/link.js`: anslutningen. Mobilen tolkar kameran och skickar 33 ledpunkter per bild direkt till tv:n över hemmets nätverk (WebRTC). Bilden lämnar aldrig mobilen. Tv:n matar in punkterna i `onPose` i `src/main.js`, precis som om kameran satt där.
+- `api/pair.js`: byter anslutningsuppgifter via Vercels Runtime Cache. Koden gäller i högst tio minuter och förbrukas när mobilen kopplats. Inga rörelser går via servern.
+- Båda måste vara på samma nätverk. Ingen utomstående server används, så gästnät som skiljer enheterna åt fungerar inte.
+- Bryts kontakten pausas spelet och enheterna hittar tillbaka av sig själva.
