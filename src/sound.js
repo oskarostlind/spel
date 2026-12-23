@@ -63,7 +63,7 @@ export function createSound() {
   let songs = null, chan = null, want = null, quiet = false; const LEVEL = 0.34;
   function music(on, name = 'meny') {
     if (on && want === name && timer) return; clearInterval(timer); timer = null; want = on ? name : null; if (!ac) return;
-    if (chan) { const c = chan; c.gain.cancelScheduledValues(ac.currentTime); c.gain.setTargetAtTime(0, ac.currentTime, 0.12); setTimeout(() => c.disconnect(), 900); songs.stop(); chan = songs = null; }
+    if (chan) { const c = chan, old = songs; c.gain.cancelScheduledValues(ac.currentTime); c.gain.setTargetAtTime(0, ac.currentTime, 0.12); setTimeout(() => { c.disconnect(); old.close(); }, 900); songs.stop(); chan = songs = null; }
     if (!on || quiet) return;
     chan = ac.createGain(); chan.gain.setValueAtTime(0, ac.currentTime); chan.gain.linearRampToValueAtTime(LEVEL, ac.currentTime + 0.8); chan.connect(out); songs = createMusic(ac, chan); songs.set(name);
     const fill = () => { if (!document.hidden && ac.state === 'running') songs.fill(ac.currentTime + 0.5); }; fill(); timer = setInterval(fill, 150);

@@ -1,4 +1,4 @@
-import { build } from 'esbuild'; import fs from 'node:fs';
+import { build } from 'esbuild'; import fs from 'node:fs'; import { createHash } from 'node:crypto';
 const MODEL = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/latest/pose_landmarker_lite.task';
 if (!fs.existsSync('pose.task')) { const r = await fetch(MODEL); if (!r.ok) throw new Error('Kunde inte hämta kroppsmodellen: ' + r.status); fs.writeFileSync('pose.task', Buffer.from(await r.arrayBuffer())); }
 const b64 = p => fs.readFileSync(p).toString('base64'), W = 'node_modules/@mediapipe/tasks-vision/wasm/vision_wasm_internal';
@@ -12,9 +12,11 @@ const oldCss = css => css.replace(/([{;])([a-z-]+):([^;{}]*\b(?:clamp|min|max)\(
 const legacy = await bundle({ target: 'chrome69', plugins: [{ name: 'enkel-css', setup: b => b.onLoad({ filter: /src[\\/](golf|bowling)\.js$/ }, f => ({ contents: simple(fs.readFileSync(f.path, 'utf8')) })) }], banner: { js: fs.readFileSync('src/polyfill.js', 'utf8') } });
 const js = r.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
 const assets = [['a-loader', W + '.js'], ['a-wasm', W + '.wasm'], ['a-model', 'pose.task']].map(([i, p]) => `<script type="text/plain" id="${i}">${b64(p)}</script>`).join('\n');
+// Följer med i adresserna till assets, så att en tv eller mobil aldrig kör gammal kod ihop med en ny sida.
+const version = createHash('sha256').update(js).update(legacy.outputFiles[0].text).update(fs.readFileSync(W + '.wasm')).update(fs.readFileSync('pose.task')).digest('hex').slice(0, 10);
 const thumbs = {}; for (const f of fs.existsSync('src/thumbs') ? fs.readdirSync('src/thumbs') : []) thumbs[f.replace('.jpg', '')] = 'data:image/jpeg;base64,' + b64('src/thumbs/' + f);
 const html = inline => { let h = fs.readFileSync('src/index.html', 'utf8').replace(/<style>[^]*?<\/style>/, oldCss);
-  for (const [k, v] of [['%FONT%', b64('node_modules/@fontsource/pixelify-sans/files/pixelify-sans-latin-700-normal.woff2')], ['%ASSETS%', inline], ['%THUMBS%', JSON.stringify(thumbs)], ['%JS%', js]]) h = h.replace(k, () => v);
+  for (const [k, v] of [['%BUILD%', version], ['%FONT%', b64('node_modules/@fontsource/pixelify-sans/files/pixelify-sans-latin-700-normal.woff2')], ['%ASSETS%', inline], ['%THUMBS%', JSON.stringify(thumbs)], ['%JS%', js]]) h = h.replace(k, () => v);
   return h; };
 // dist/mobbarenan.html: allt i en fil, för att öppna direkt. dist/web: för publicering.
 fs.mkdirSync('dist/web/assets', { recursive: true });

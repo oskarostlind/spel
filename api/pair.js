@@ -2,10 +2,12 @@
 // mellan enheterna och passerar aldrig servern. Allt här raderas av sig självt efter tio minuter.
 import { getCache } from '@vercel/functions';
 import { randomInt } from 'node:crypto';
+import { ours, limit } from '../lib/guard.js';
 const TTL = 600, MAX = 16000, ID = /^[\w-]{16,40}$/;
 const json = (body, status = 200) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
 const sdp = s => typeof s === 'string' && s.length < 12000 && s.startsWith('v=0');
 export async function POST(req) {
+  if (!ours(req)) return json({}, 403); if (!limit(req, 'par', 240)) return json({}, 429);
   if (+(req.headers.get('content-length') || 0) > MAX) return json({}, 413);
   const text = await req.text(); if (text.length > MAX) return json({}, 413);
   let q; try { q = JSON.parse(text) || {}; } catch { return json({}, 400); }
@@ -19,7 +21,7 @@ export async function POST(req) {
   }
   if (q.op === 'join') { // mobilen hämtar tv:ns adress, med koden eller med rummet den redan varit kopplad till
     const r = room || (/^\d{6}$/.test(q.code) ? await db.get('kod:' + q.code) : null), found = r && await db.get('rum:' + r);
-    return found ? json({ room: r, id: found.id, sdp: found.sdp }) : json({}, 404);
+    return found ? json({ room: r, id: found.id, sdp: found.sdp }) : json({}, room || limit(req, 'kod', 15) ? 404 : 429);
   }
   if (q.op === 'answer') { // mobilens svar. Koden är förbrukad efter det.
     const found = room && await db.get('rum:' + room); if (!found || found.id !== id) return json({}, 404); if (!sdp(q.sdp)) return json({}, 400);

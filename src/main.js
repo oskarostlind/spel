@@ -23,10 +23,12 @@ const store = () => { try { localStorage.setItem('mobbarenan', JSON.stringify(sa
 const starRow = n => [0, 1, 2].map(i => `<i class="${i < n ? 'on' : ''}">★</i>`).join('');
 const show = m => { document.body.dataset.mode = m; cursorReset(); };
 const replay = (el, c) => { el.classList.remove(c); void el.offsetWidth; el.classList.add(c); };
+// Klasser i stället för :has(), som saknas i äldre tv-webbläsare.
+const marks = (dots, bare = false) => { $('hearts').classList.toggle('dots', dots); $('top').classList.toggle('bare', bare); };
 const ui = {
   score: (s, c) => { $('score').textContent = s; $('combo').textContent = c >= 3 ? c + ' i rad' : ''; },
-  hearts: n => { $('hearts').innerHTML = Array.from({ length: 5 }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join(''); $('hearts').setAttribute('aria-label', n + ' liv kvar'); },
-  dots: (res, n) => { $('hearts').innerHTML = Array.from({ length: n }, (_, i) => `<b class="${res[i] === true ? 'on' : res[i] === false ? 'miss' : ''}"></b>`).join(''); $('hearts').setAttribute('aria-label', `${res.filter(Boolean).length} av ${n}`); },
+  hearts: n => { $('hearts').innerHTML = Array.from({ length: 5 }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join(''); $('hearts').setAttribute('aria-label', n + ' liv kvar'); marks(false); },
+  dots: (res, n) => { $('hearts').innerHTML = Array.from({ length: n }, (_, i) => `<b class="${res[i] === true ? 'on' : res[i] === false ? 'miss' : ''}"></b>`).join(''); $('hearts').setAttribute('aria-label', `${res.filter(Boolean).length} av ${n}`); marks(true, !n); },
   pop: t => { $('pop').textContent = t; replay($('pop'), 'go'); },
   hint: k => { $('hint').textContent = k ? HINT[k] : ''; $('hint').className = k || ''; },
   banner: (a, b) => { $('ban1').textContent = a; $('ban2').textContent = b; replay($('banner'), 'go'); },
@@ -49,8 +51,8 @@ const arena = createSport(game.kit, ui, sfx), engines = { hockey: arena, fotboll
 addEventListener('resize', game.resize);
 function begin(level = current) {
   current = level; seenAt = performance.now(); family = GAMES.find(g => g.levels.includes(level)); clearTimeout(endTimer); game.showHero(null); $('feet').hidden = true;
-  if (level.sport) { game.stopPlay(); sport.stop(); sport = engines[level.sport]; game.use(sport); sport.S.grip = saved.grip || 'right'; sportMoves.reset(); sport.start(level); sfx.music(true, level.sport); return; }
-  sport.stop(); game.use(null); game.start(level); sfx.music(true, level.theme);
+  if (level.sport) { game.stopPlay(); sport.stop(); sport = engines[level.sport]; game.use(sport); sport.S.grip = saved.grip || 'right'; sportMoves.reset(); sport.start(level); sfx.music(true, level.sport); game.warm(); return; }
+  sport.stop(); game.use(null); game.start(level); game.warm(); sfx.music(true, level.theme);
 }
 // Lugn bakgrund bakom menyerna.
 function backdrop(g) { clearTimeout(endTimer); sport.stop(); game.stopPlay(); ui.hint(null); if (g.id === 'block') { game.use(null); game.setTheme('skog'); game.showHero('idle', 0); } else { sport = engines[g.id]; game.use(sport); sport.show(g.id); } }
@@ -65,7 +67,7 @@ function pages(el, cards, i, label, draw, per = PER) {
 }
 let homeAt = 0;
 function home(at = homeAt) {
-  homeAt = at; backdrop(GAMES[0]); $('homeH').textContent = mode === 'cam' ? POINT : 'Klicka på ett spel';
+  homeAt = at; $('toMenu').hidden = !!tvLink; backdrop(GAMES[0]); $('homeH').textContent = mode === 'cam' ? POINT : 'Klicka på ett spel';
   pages($('games'), GAMES.map((g, i) => card(g, i, g.thumb, '', `<i class="on">★</i> ${g.levels.reduce((n, l) => n + (saved[l.id]?.stars || 0), 0)}/${g.levels.length * 3}`)), at, ['Fler spel', 'Tillbaka'], home);
   show('home'); sfx.music(true, 'meny');
 }
@@ -87,6 +89,9 @@ $('cards').onclick = e => { if (e.target.closest('.more')) return turn(); const 
 $('games').onclick = e => { if (e.target.closest('.more')) return turn(); const b = e.target.closest('.card'); if (b) { sfx.play('select'); select(GAMES[+b.dataset.i]); } };
 $('quit').onclick = () => select(family, pageOf());
 const pageOf = () => family.id === 'block' && family.levels.indexOf(current) >= 3 ? 1 : 0;
+// Tillbaka till startsidan, till exempel för att byta till tv-läget. En app på hemskärmen har ingen knapp för att ladda om.
+function closeCamera() { for (const tr of video.srcObject?.getTracks() || []) tr.stop(); video.srcObject = null; frameAt = 0; }
+$('toMenu').onclick = () => { closeCamera(); letSleep(); mode = 'menu'; document.body.dataset.in = ''; drawFigure(null); backdrop(GAMES[0]); sfx.music(false); show('menu'); game.showHero('idle', innerWidth > innerHeight ? 2.7 : 0); };
 $('swap').onclick = () => { sfx.play('select'); home(); };
 
 // ---------- tangentbord ----------
@@ -130,7 +135,7 @@ function aim(lm, aspect, t) {
   c.style.transform = `translate(${Math.max(0, Math.min(innerWidth, x))}px,${Math.max(0, Math.min(innerHeight, y))}px)`;
   // Bara en knapp som pekaren verkligen är på räknas. Glider den strax utanför behålls knappen, men ringen står still tills handen är tillbaka.
   const on = (b, m) => { const r = b.getBoundingClientRect(); return x > r.left - m && x < r.right + m && y > r.top - m && y < r.bottom + m; };
-  const all = [...document.querySelectorAll(`#${document.body.dataset.mode} button`)].filter(b => !b.hidden), at = all.find(b => on(b, 0));
+  const all = [...document.querySelectorAll(`#${document.body.dataset.mode} button`)].filter(b => !b.hidden && !b.classList.contains('tap')), at = all.find(b => on(b, 0));
   hover(at || (over && on(over, innerHeight * 0.07) ? over : null));
   // Ringen fylls bara medan handen syns och är stilla på knappen. Rör den sig lite backar ringen en bit i stället för att börja om.
   if (over && at === over && p.live && openFor > OPEN_MS) held = p.still > 90 ? held + dt : Math.max(0, held - dt * 4);
@@ -139,12 +144,12 @@ function aim(lm, aspect, t) {
 }
 
 // ---------- kamera ----------
-let landmarker, video = $('cam'), lastTime = -1;
+let landmarker, video = $('cam'), lastTime = -1, tried = null;
 const status = (t, p, sub = '') => { $('calT').textContent = t; $('calS').textContent = sub; if (p !== undefined) $('calP').style.transform = `scaleX(${p})`; };
 // Enfilsversionen har tillgångarna inbakade, webbversionen hämtar dem från assets/.
 async function asset(id, file) {
   const s = $(id);
-  if (!s) { const r = await fetch('assets/' + file); if (!r.ok) throw new Error(file + ': ' + r.status); return new Uint8Array(await r.arrayBuffer()); }
+  if (!s) { const r = await fetch('assets/' + file + (globalThis.BUILD ? '?v=' + BUILD : '')); if (!r.ok) throw new Error(file + ': ' + r.status); return new Uint8Array(await r.arrayBuffer()); }
   const b = atob(s.textContent), a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a;
 }
 async function loadPose(first = 'GPU') {
@@ -152,10 +157,17 @@ async function loadPose(first = 'GPU') {
   const [js, wasm, model] = await Promise.all([asset('a-loader', 'vision.js'), asset('a-wasm', 'vision.wasm'), asset('a-model', 'pose.task')]);
   const url = (data, type) => URL.createObjectURL(new Blob([data], { type }));
   const fileset = { wasmLoaderPath: url(js, 'text/javascript'), wasmBinaryPath: url(wasm, 'application/wasm') };
-  const make = delegate => PoseLandmarker.createFromOptions(fileset, { baseOptions: { modelAssetBuffer: model.slice(), delegate }, runningMode: 'VIDEO', numPoses: 1 });
-  try { landmarker = await make(first); } catch { landmarker = await make('CPU'); }
+  // Ytan som tolkningen räknar på. Samma val som MediaPipe gör själv, men vår egen så att det märks när telefonen tar tillbaka grafikminnet:
+  // då kommer inget fel, tolkningen ser bara ingen spelare längre.
+  const ua = navigator.userAgent, own = typeof OffscreenCanvas === 'undefined' || ua.includes('Safari') && !ua.includes('Chrome') && !(+(ua.match(/Version\/(\d+).*Safari/)?.[1] || 0) >= 17);
+  const make = async delegate => {
+    const canvas = own ? document.createElement('canvas') : new OffscreenCanvas(1, 1), made = await PoseLandmarker.createFromOptions(fileset, { baseOptions: { modelAssetBuffer: model.slice(), delegate }, canvas, runningMode: 'VIDEO', numPoses: 1 });
+    canvas.addEventListener('webglcontextlost', () => { if (landmarker === made) mend(); }); return made;
+  };
+  try { landmarker = await make(first); tried = first; } catch { landmarker = await make('CPU'); tried = 'CPU'; }
 }
 const openCamera = () => navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } } });
+const cameraErr = e => e.name === 'NotAllowedError' ? 'Kameran är blockerad. Tillåt den i webbläsaren och försök igen.' : e.name === 'NotReadableError' || e.name === 'AbortError' ? 'Kameran används av något annat. Stäng det och försök igen.' : null;
 $('start').onclick = async () => {
   sfx.unlock(); $('err').textContent = '';
   if (!navigator.mediaDevices?.getUserMedia) { $('err').textContent = 'Webbläsaren ger inte sidan kameran. Öppna filen i Chrome på en dator.'; return; }
@@ -163,10 +175,10 @@ $('start').onclick = async () => {
   try {
     video.srcObject = await openCamera();
     await video.play();
-  } catch (e) { document.body.dataset.mode = 'menu'; $('err').textContent = e.name === 'NotAllowedError' ? 'Kameran är blockerad. Tillåt den i webbläsaren och försök igen.' : 'Hittar ingen kamera. Anslut en, eller testa med tangentbordet.'; return; }
+  } catch (e) { document.body.dataset.mode = 'menu'; closeCamera(); $('err').textContent = cameraErr(e) || 'Hittar ingen kamera. Anslut en, eller testa med tangentbordet.'; return; }
   status('Laddar rörelsetolkningen', 0); await new Promise(r => setTimeout(r, 50));
-  try { await loadPose(); } catch (e) { document.body.dataset.mode = 'menu'; $('err').textContent = 'Rörelsetolkningen startade inte. Testa med tangentbordet.'; console.error(e); return; }
-  moves.reset(); mode = document.body.dataset.in = 'cam';
+  try { await loadPose(); } catch (e) { closeCamera(); document.body.dataset.mode = 'menu'; $('err').textContent = 'Rörelsetolkningen kunde inte laddas. Kontrollera nätet och försök igen.'; console.error(e); return; }
+  stayAwake(); moves.reset(); mode = document.body.dataset.in = 'cam';
 };
 const BONES = [[11, 12], [11, 23], [12, 24], [23, 24], [11, 13], [13, 15], [12, 14], [14, 16], [23, 25], [25, 27], [24, 26], [26, 28]];
 function drawFigure(lm) { // bara en streckgubbe visas, aldrig själva kamerabilden
@@ -230,13 +242,15 @@ function aimStep(lm, aspect, t) {
 }
 $('aimSkip').onclick = () => home(); $('aimBtn').onclick = () => { sfx.play('select'); aimStart(); };
 $('skip').onclick = () => { if (mode === 'cam') home(); };
-const log = []; let seenAt = 0;
+const log = []; let seenAt = 0, shape = 0;
 let recPaired = false;
 const rec = createRec((on, paired) => { $('rec').hidden = !on; $('recBtn').textContent = !paired ? 'Testläge' : on ? 'Testläge på' : 'Testläge av'; recPaired = paired; if (paired) $('recCode').hidden = true; });
 rec.pair(); addEventListener('hashchange', rec.pair); $('recBtn').onclick = () => { if (recPaired) rec.toggle(); else { $('recCode').hidden = !$('recCode').hidden; if (!$('recCode').hidden) $('recIn').focus(); } };
 $('recCode').onsubmit = async e => { e.preventDefault(); let ok = false; try { ok = await rec.code($('recIn').value); } catch { /* inget nät */ } $('recMsg').textContent = ok ? '' : 'Koden stämmer inte, prova igen'; };
 const did = (t, name, ...more) => { const ok = sport.strike(...more); log.push([t, name, ok, more[0]]); rec.event(name, ok, t); };
-function onPose(lm, world, aspect, t, clockNow) {
+function onPose(lm, world, aspect, t) {
+  if (log.length > 500) log.splice(0, 250);
+  if (shape && Math.abs(aspect - shape) > 0.05) { moves.reset(); sportMoves.reset(); pointer.reset(); } shape = aspect; // telefonen vreds, så de gamla måtten gäller inte
   const fw = Math.round(240 * aspect); if ($('fig').width !== fw) $('fig').width = fw;
   const was = !!moves.base, m = moves.update(lm, world, aspect, t), k = sportMoves.update(lm, aspect, t, document.body.dataset.mode !== 'play' || sport.S.state === 'intro', current.sport === 'tennis'); drawFigure(lm);
   const st = document.body.dataset.mode;
@@ -256,9 +270,23 @@ function onPose(lm, world, aspect, t, clockNow) {
   game.input.x = m.x; game.input.duck = m.duck; if (m.jump) { game.jump(); log.push([t, 'jump']); } for (const p of m.punches) { game.punch(p); log.push([t, p]); }
   if (m.duck) log.push([t, 'duck']);
 }
+// Tolkningen kan sluta fungera när telefonen har varit i bakgrunden. Då byggs den om, och går det snart sönder igen körs den utan grafikkretsen.
+let faults = 0, mendedAt = -Infinity;
+async function mend() {
+  const old = landmarker, again = performance.now() - mendedAt < 60000; landmarker = null; faults = 0; mendedAt = performance.now(); try { old.close(); } catch { /* redan trasig */ }
+  try { await loadPose(again ? 'CPU' : tried); } catch (e) { console.error(e); landmarker = null; setTimeout(() => { if (!landmarker) loadPose('CPU').catch(console.error); }, 5000); }
+}
+// Kameran kan stanna utan förvarning (samtal, annan app). Kommer det inga bilder öppnas den igen.
+const cut = () => { const tr = video.srcObject?.getVideoTracks()[0]; return !tr || tr.readyState === 'ended' || tr.muted; }; // klockan i videon kan gå vidare fast bilderna har slutat komma
+const STALL_MS = 4000; let frameAt = 0, reopening = false;
+async function revive(now) {
+  if (document.hidden || !frameAt) { frameAt = now; return; } if (reopening || now - frameAt < STALL_MS) return; reopening = true;
+  const had = mode; try { const s = await openCamera(); if (mode !== had) { for (const tr of s.getTracks()) tr.stop(); } else { closeCamera(); video.srcObject = s; await video.play(); } } catch (e) { console.error(e); }
+  frameAt = performance.now(); reopening = false;
+}
 function poll(now) {
-  if (mode !== 'cam' && mode !== 'send' || tvLink || video.readyState < 2 || video.currentTime === lastTime) return;
-  lastTime = video.currentTime; const r = landmarker.detectForVideo(video, now);
+  if (mode !== 'cam' && mode !== 'send' || tvLink || !landmarker) return; if (video.readyState < 2 || video.currentTime === lastTime || cut()) { revive(now); return; }
+  lastTime = video.currentTime; frameAt = now; let r; try { r = landmarker.detectForVideo(video, now); faults = 0; } catch (e) { if (++faults === 1) console.error(e); if (faults > 5) mend(); return; }
   if (mode === 'send') { sendPose(r.landmarks[0], r.worldLandmarks[0], video.videoWidth / video.videoHeight, now); return; }
   onPose(r.landmarks[0], r.worldLandmarks[0], video.videoWidth / video.videoHeight, now);
 }
@@ -266,12 +294,13 @@ function poll(now) {
 const GONE_MS = 1000;
 function away(now) { const gone = mode === 'cam' && document.body.dataset.mode === 'play' && now - seenAt > GONE_MS; $('lost').hidden = !gone || !!tvLink && !tvLink.state.live; return gone; }
 document.addEventListener('visibilitychange', async () => {
-  if (document.hidden || mode !== 'send' && (mode !== 'cam' || tvLink)) return; if (mode === 'send') stayAwake(); const track = video.srcObject?.getVideoTracks()[0];
+  if (document.hidden) return; if (tvLink || mode === 'cam' || mode === 'send') stayAwake(); if (tvLink || mode !== 'cam' && mode !== 'send') return; frameAt = performance.now(); const track = video.srcObject?.getVideoTracks()[0];
   try { if (!track || track.readyState === 'ended') video.srcObject = await openCamera(); await video.play(); } catch (e) { console.error(e); }
 });
 // ---------- tv-läget: tv:n kör spelet, mobilen är bara kamera ----------
 let tvLink = null, camLink = null, lock = null;
-async function stayAwake() { try { lock = await navigator.wakeLock.request('screen'); } catch { /* saknas i äldre webbläsare */ } }
+async function stayAwake() { try { if (lock && !lock.released) return; lock = await navigator.wakeLock.request('screen'); } catch { /* saknas i äldre webbläsare */ } }
+function letSleep() { lock?.release().catch(() => {}); lock = null; }
 const recent = () => saved.tv && Date.now() - saved.tv.at < 2 * 3600e3 ? saved.tv.room : null;
 const linkErr = t => { $('linkErr').textContent = t || ''; };
 function linkMenu(code) {
@@ -334,21 +363,23 @@ function drawCam(seen) {
   $('camS').textContent = !s.live ? 'Båda måste vara på samma wifi. Tar det lång tid, ladda om sidan på tv:n.' : seen === false ? 'Jag ser ingen spelare. Ställ telefonen på golvet under tv:n, lutad uppåt.' : 'Ställ telefonen på golvet under tv:n, lutad uppåt. Låt den här sidan vara öppen.';
   $('camMs').textContent = s.live && s.rtt !== null ? `Fördröjning i nätet: ${Math.max(1, Math.round(s.rtt / 2))} ms` : '';
 }
-function camStop(text) { camLink?.stop(); camLink = null; lock?.release().catch(() => {}); for (const tr of video.srcObject?.getTracks() || []) tr.stop(); video.srcObject = null; mode = 'menu'; document.body.dataset.in = ''; linkMenu(); linkErr(text); }
+function camStop(text) { camLink?.stop(); camLink = null; letSleep(); closeCamera(); mode = 'menu'; document.body.dataset.in = ''; linkMenu(); linkErr(text); }
 $('camStop').onclick = () => { delete saved.tv; store(); camStop(); };
 $('linkForm').onsubmit = async e => {
   e.preventDefault(); if (camLink) return; linkErr(''); const code = $('codeIn').value.replace(/\D/g, ''), room = code ? null : recent();
   if (code.length !== 6 && !room) { linkErr('Skriv de sex siffrorna som står på tv:n.'); return; }
   if (!navigator.mediaDevices?.getUserMedia) { linkErr('Webbläsaren ger inte sidan kameran.'); return; }
-  camLink = createCam({ state: s => { if (s.live && saved.tv?.room !== camLink?.room) { saved.tv = { room: camLink.room, at: Date.now() }; store(); } drawCam(); } }, () => ({ test: rec.on ? rec.key : null }));
+  // Trycker någon på Avsluta medan kameran eller tolkningen startar ska resten av starten inte göra något.
+  const me = camLink = createCam({ state: s => { if (camLink !== me) return; if (s.live && (saved.tv?.room !== me.room || Date.now() - saved.tv.at > 60000)) { saved.tv = { room: me.room, at: Date.now() }; store(); } drawCam(); } }, () => ({ test: rec.on ? rec.key : null }));
   let offer; $('linkGo').disabled = true;
-  try { offer = await camLink.find(code, room); } catch (x) { camLink = null; linkErr(x.status === 404 ? (code ? 'Koden stämmer inte eller har gått ut. Kolla tv:n.' : 'Hittar inte tv:n. Skriv koden som står på den.') : 'Får ingen kontakt med internet.'); if (room) { delete saved.tv; store(); $('linkGo').textContent = 'Koppla ihop'; } return; } finally { $('linkGo').disabled = false; }
+  try { offer = await me.find(code, room); } catch (x) { if (camLink !== me) return; camLink = null; linkErr(x.status === 429 ? 'För många försök. Vänta en minut och prova igen.' : x.status === 404 ? (code ? 'Koden stämmer inte eller har gått ut. Kolla tv:n.' : 'Hittar inte tv:n. Skriv koden som står på den.') : 'Får ingen kontakt med internet.'); if (room && x.status === 404) { delete saved.tv; store(); $('linkGo').textContent = 'Koppla ihop'; } return; } finally { $('linkGo').disabled = false; }
   document.body.dataset.in = 'send'; show('camera'); $('camT').textContent = 'Startar kameran'; $('camS').textContent = $('camMs').textContent = '';
   // Kameran först: iPhone visar bara sin adress på nätverket för en sida som använder kameran.
-  try { video.srcObject = await openCamera(); await video.play(); } catch (x) { camStop(x.name === 'NotAllowedError' ? 'Kameran är blockerad. Tillåt den i webbläsaren och försök igen.' : 'Hittar ingen kamera.'); return; }
+  try { const s = await openCamera(); if (camLink !== me) { for (const tr of s.getTracks()) tr.stop(); return; } video.srcObject = s; await video.play(); } catch (x) { if (camLink === me) camStop(cameraErr(x) || 'Hittar ingen kamera.'); return; }
+  if (camLink !== me) return;
   stayAwake(); drawCam();
-  try { await Promise.all([camLink.start(offer), loadPose()]); } catch (x) { console.error(x); camStop(x.status === 404 || x.status === 409 ? 'Koden har redan använts. Ta den nya som står på tv:n.' : 'Det gick inte att koppla ihop. Försök igen.'); return; }
-  if (camLink) mode = 'send';
+  try { await Promise.all([me.start(offer, !!room), loadPose()]); } catch (x) { if (camLink !== me) return; console.error(x); camStop(x.status === 404 || x.status === 409 ? 'Koden har redan använts. Ta den nya som står på tv:n.' : 'Det gick inte att koppla ihop. Försök igen.'); return; }
+  if (camLink === me) mode = 'send';
 };
 const linkHash = () => { const m = location.hash.match(/^#tv=(\d{6})$/); if (!m || camLink || tvLink) return; history.replaceState(null, '', location.pathname); linkMenu(m[1]); };
 let prev = performance.now(), auto = true;

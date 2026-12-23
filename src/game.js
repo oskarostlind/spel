@@ -532,10 +532,12 @@ export function createGame(canvas, ui, sfx) {
     look.set(S.x * 0.8, 1.35 + j * 0.8 - S.duck * 0.35, -9); camera.lookAt(look); camera.rotateZ((S.x - input.x) * 0.06);
   }
   const render = () => renderer.render(scene, camera);
+  // Förbereder grafiken för allt i nästa bild, även det som är dolt än, så att det inte hackar första gången något visas.
+  function warm() { const draw = renderer.render; renderer.render = (s, c) => { renderer.render = draw; renderer.compile(s, c); renderer.render(s, c); }; }
   setTheme('skog'); step(0.001);
   // En sport har egen scen men delar ritmotor och byggklossar. use(sport) byter scen, use(null) går tillbaka.
   let guest = null;
   return { S, input, setTheme, stopPlay: () => { S.phase = 'idle'; for (const m of S.mobs) scene.remove(m.root); for (const q of S.shots) scene.remove(q.root); S.mobs = []; S.shots = []; S.duck = 0; input.x = 0; input.duck = false; },
     step: dt => guest ? guest.step(dt) : step(dt), render: () => guest ? guest.render() : render(), use: g => { guest = g; }, kit: { THREE, renderer, canvas, cube, box, joint, mat, glow, shadow },
-    resize, start, punch, jump, showHero, burst, renderer, scene, camera, spawn };
+    resize, warm, start, punch, jump, showHero, burst, renderer, scene, camera, spawn };
 }

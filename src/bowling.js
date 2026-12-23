@@ -58,7 +58,7 @@ export function createBowling(kit, ui, sfx) {
     // siktet: prickar längs banan och ett grönt fält där det är bra att stå
     a.dots = inst(14, scene, new THREE.MeshBasicMaterial({ fog: false, transparent: true, opacity: 0.95, depthWrite: false })); a.zone = flat(0.34, 5.2, new THREE.MeshBasicMaterial({ color: GREEN, transparent: true, opacity: 0.5, depthWrite: false, fog: false }), 0, 0.014, -4.6); a.tip = joint(scene, 0, 0, 0); for (let i = 0; i < 3; i++) box(a.tip, 0.12 + i * 0.13, 0.1, 0.1, 0, i * 0.1, 0, glow(GREEN));
     a.parts = inst(140, scene); a.pp = Array.from({ length: 140 }, () => ({ life: 0, p: new THREE.Vector3(), v: new THREE.Vector3(), s: 0 })); a.pi = 0;
-    board = document.createElement('div'); board.style.cssText = 'position:absolute;left:3vw;top:max(2.5vh,env(safe-area-inset-top));display:none;gap:.18em;font-size:clamp(17px,2.7vw,40px);line-height:1.15;text-align:center'; document.getElementById('hud')?.append(board);
+    board = document.createElement('div'); board.style.cssText = 'position:absolute;left:max(3vw,env(safe-area-inset-left));top:max(2.5vh,env(safe-area-inset-top));display:none;gap:.18em;font-size:clamp(17px,2.7vw,40px);line-height:1.15;text-align:center'; document.getElementById('hud')?.append(board);
   }
   function burst(x, y, z, cols, n, power = 4) { for (let i = 0; i < n; i++) { const q = A.pp[A.pi]; q.life = 0.6 + Math.random() * 0.8; q.s = 0.05 + Math.random() * 0.09; q.p.set(x, y, z); q.v.set((Math.random() - 0.5) * power * 1.6, Math.random() * power * 1.2, (Math.random() - 0.4) * power); A.parts.setColorAt(A.pi, C.set(cols[Math.random() * cols.length | 0])); A.pi = (A.pi + 1) % 140; } A.parts.instanceColor.needsUpdate = true; }
 

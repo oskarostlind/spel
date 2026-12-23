@@ -9,10 +9,12 @@ export function createRec(onChange = () => {}) {
     const m = location.hash.match(/^#test=(\w+)$/); if (m) { key = m[1]; on = true; history.replaceState(null, '', location.pathname); save(); }
     if (!location.protocol.startsWith('http')) on = false; onChange(on, !!key);
   }
+  // Servern tar bara emot bokstäver, siffror och några få tecken. Ett enda annat tecken skulle kasta hela utdraget.
+  const clean = s => s.replace(/[^\wåäöÅÄÖ .,:;=+\-%/]/g, ' ');
   function flush(t) {
     if (!on || !out.length && t - sent < EVERY * 4 || t - sent < EVERY) return;
     const head = `s=${session} n=${seq++} ${where} fps=${(frames / Math.max(0.1, (t - t0) / 1000)).toFixed(1)} syns=${frames ? (seen / frames * 100).toFixed(0) : 0}${api.note ? ' ' + api.note : ''}`; frames = seen = 0; t0 = t; sent = t;
-    let body = head; while (out.length && body.length + out[0].length < 11000) body += '|' + out.shift(); out = [];
+    let body = clean(head); while (out.length && body.length + out[0].length < 11000) body += '|' + clean(out.shift()); out = [];
     fetch('api/rec', { method: 'POST', headers: { 'x-test': key }, body, keepalive: true }).then(r => { if (r.status === 403) { on = false; save(); } }, () => {});
   }
   const n = v => Math.round(Math.max(-9, Math.min(9, v)) * 100);

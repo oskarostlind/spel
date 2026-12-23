@@ -41,7 +41,7 @@ export function createGolf(kit, ui, sfx) {
   // ---------- mätare och text ----------
   let hud; const el = (css, parent, text = '') => { const e = document.createElement('div'); e.style.cssText = css; e.textContent = text; parent.append(e); return e; };
   function makeHud() {
-    if (hud) return; const root = el('position:absolute;inset:0;display:none', document.getElementById('hud'));
+    if (hud) return; const root = el('position:absolute;top:0;right:0;bottom:0;left:0;display:none', document.getElementById('hud'));
     const top = el('position:absolute;top:max(2vh,env(safe-area-inset-top));left:0;right:0;text-align:center;line-height:1.05', root), dist = el('font-size:1.9em', top), info = el('font-size:.85em', top), wind = el('font-size:.85em;color:#8fd8ff', top);
     const bar = el('position:absolute;left:50%;bottom:4vh;width:min(56vw,620px);height:clamp(22px,5.4vh,46px);transform:translateX(-50%);background:#231a3d;padding:.2em', root), track = el('position:relative;height:100%;background:#4a3f74;overflow:hidden', bar), good = el('position:absolute;top:0;bottom:0;background:#2fa88a', track), fill = el('position:absolute;left:0;top:0;bottom:0;width:100%;transform-origin:left;transform:scaleX(0);background:#ffd23f', track), text = el('position:absolute;left:0;right:0;bottom:100%;text-align:center;font-size:1.15em', bar), pin = el('position:absolute;top:-.25em;bottom:-.25em;width:.35em;margin-left:-.17em;background:#fff8ea;box-shadow:0 0 0 .12em #231a3d;display:none', bar);
     const list = el('position:absolute;left:3vw;top:14vh;font-size:.95em;line-height:1.25;white-space:pre', root); hud = { root, dist, info, wind, bar, good, fill, text, pin, list, was: {} };

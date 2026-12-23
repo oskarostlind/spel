@@ -90,6 +90,8 @@ export function createMusic(ac, dest) {
     set, get bus() { return bus; },
     // Skriver takterna fram till tiden until. Anropas om och om igen med lite framförhållning.
     fill(until) { if (!song) return; if (at < ac.currentTime) at = ac.currentTime + 0.06; while (at < until) at += playBar(at); },
+    // Ekot matar sig självt, så det måste kopplas ur för att ljudkedjan ska försvinna när låten byts.
+    close() { for (const n of [bus, soft, echo, back, wet]) n.disconnect(); },
     stop() { song = null; }, where: () => ({ bar, lap, del: plan[bar]?.on }),
   };
 }
