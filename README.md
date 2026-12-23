@@ -19,4 +19,4 @@ Figurer, texturer, bana och ljud är egna och skapas i kod. Inget är hämtat fr
 
 ## Testläge
 
-Avstängt för alla utom enheter som öppnat testlänken (`#test=nyckel`). Skickar händernas, axlarnas, höfternas och fötternas lägen medan de rör sig, och vad spelet tolkade, till `api/rec.js`. Aldrig bild, ljud eller namn. Datat hamnar i projektets körlogg på Vercel, som bara ägaren kan läsa och som raderas av sig själv. Knappen Testläge på startsidan stänger av det.
+Avstängt för alla utom enheter som öppnat testlänken (`#test=nyckel`) eller skrivit koden under Testläge på startsidan (miljövariabeln `TEST_CODE`). Skickar händernas, axlarnas, höfternas och fötternas lägen medan de rör sig, och vad spelet tolkade, till `api/rec.js`. Aldrig bild, ljud eller namn. Datat hamnar i projektets körlogg på Vercel, som bara ägaren kan läsa och som raderas av sig själv. Knappen Testläge på startsidan stänger av det.

@@ -197,8 +197,10 @@ function check(m, k, lm, t, was) {
 }
 $('skip').onclick = () => { if (mode === 'cam') home(); };
 const log = []; let seenAt = 0;
-const rec = createRec((on, paired) => { $('rec').hidden = !on; $('recBtn').hidden = !paired; $('recBtn').textContent = on ? 'Testläge på' : 'Testläge av'; });
-rec.pair(); addEventListener('hashchange', rec.pair); $('recBtn').onclick = rec.toggle;
+let recPaired = false;
+const rec = createRec((on, paired) => { $('rec').hidden = !on; $('recBtn').textContent = !paired ? 'Testläge' : on ? 'Testläge på' : 'Testläge av'; recPaired = paired; if (paired) $('recCode').hidden = true; });
+rec.pair(); addEventListener('hashchange', rec.pair); $('recBtn').onclick = () => { if (recPaired) rec.toggle(); else { $('recCode').hidden = !$('recCode').hidden; if (!$('recCode').hidden) $('recIn').focus(); } };
+$('recCode').onsubmit = async e => { e.preventDefault(); let ok = false; try { ok = await rec.code($('recIn').value); } catch { /* inget nät */ } $('recMsg').textContent = ok ? '' : 'Koden stämmer inte, prova igen'; };
 const did = (t, name, ...more) => { const ok = sport.strike(...more); log.push([t, name, ok, more[0]]); rec.event(name, ok, t); };
 function onPose(lm, world, aspect, t, clockNow) {
   const fw = Math.round(240 * aspect); if ($('fig').width !== fw) $('fig').width = fw;

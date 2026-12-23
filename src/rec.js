@@ -32,5 +32,7 @@ export function createRec(onChange = () => {}) {
     flush(t);
   }
   function event(name, ok, t) { if (!on) return; const s = `${name}${ok === undefined ? '' : ok ? '+' : '-'}`; if (clip) clip.ev.push(`${s}:${Math.round(t - clip.f[0].t)}`); else out.push(`t${Math.round(t / 100)} ${s}`); }
-  return { pair, frame, event, toggle: () => { if (key) { on = !on; save(); } }, get on() { return on; } };
+  // Koden från startmenyn. Ger true om servern godkänner den.
+  async function code(c) { c = c.trim().toUpperCase(); if (!/^\w+$/.test(c)) return false; const r = await fetch('api/rec', { method: 'POST', headers: { 'x-test': c }, body: 'kopplad' }); if (!r.ok) return false; key = c; on = true; save(); return true; }
+  return { pair, code, frame, event, toggle: () => { if (key) { on = !on; save(); } }, get on() { return on; } };
 }
