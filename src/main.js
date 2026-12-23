@@ -2,10 +2,17 @@ import { FilesetResolver, PoseLandmarker } from '@mediapipe/tasks-vision';
 import { createGame } from './game.js';
 import { createMoves, framing } from './moves.js';
 import { createSound } from './sound.js';
+import { createPointer } from './pointer.js';
+import { LEVELS, starsFor } from './levels.js';
+import { THEMES } from './themes.js';
 
 const $ = id => document.getElementById(id), sfx = createSound();
-const HINT = { punch: 'SLÅ!', duck: 'DUCKA!', jump: 'HOPPA!', side: 'KLIV ÅT SIDAN!' };
-let popT, banT, mode = 'menu', handsSince = 0;
+const HINT = { punch: 'SLÅ!', duck: 'DUCKA!', jump: 'HOPPA!', side: 'KLIV ÅT SIDAN!', left: 'VÄNSTER!', right: 'HÖGER!' };
+let mode = 'menu', current = LEVELS[0], endTimer;
+let saved = {}; try { saved = JSON.parse(localStorage.getItem('mobbarenan') || '{}'); } catch { /* privat läge */ }
+const store = () => { try { localStorage.setItem('mobbarenan', JSON.stringify(saved)); } catch { /* privat läge */ } };
+const starRow = n => [0, 1, 2].map(i => `<i class="${i < n ? 'on' : ''}">★</i>`).join('');
+const show = m => { document.body.dataset.mode = m; cursorReset(); };
 const replay = (el, c) => { el.classList.remove(c); void el.offsetWidth; el.classList.add(c); };
 const ui = {
   score: (s, c) => { $('score').textContent = s; $('combo').textContent = c >= 3 ? c + ' i rad' : ''; },
@@ -13,27 +20,60 @@ const ui = {
   pop: t => { $('pop').textContent = t; replay($('pop'), 'go'); },
   hint: k => { $('hint').textContent = k ? HINT[k] : ''; $('hint').className = k || ''; },
   banner: (a, b) => { $('ban1').textContent = a; $('ban2').textContent = b; replay($('banner'), 'go'); },
-  hurt: () => replay($('hurt'), 'go'), boss: f => { $('boss').hidden = !f; $('bossbar').style.transform = `scaleX(${f})`; },
+  hurt: () => replay($('hurt'), 'go'), boss: (f, name) => { $('boss').hidden = !f; if (name) $('bossname').textContent = name; $('bossbar').style.transform = `scaleX(${f})`; },
+  time: v => { $('time').hidden = v === null; if (v !== null) $('time').textContent = v; $('time').classList.toggle('hot', !!current.time && v <= 5); },
   begin: () => { document.body.dataset.mode = 'play'; },
-  end: (won, S) => { setTimeout(() => { document.body.dataset.mode = 'end'; game.showHero(won ? 'cheer' : 'idle', innerWidth > innerHeight ? -3 : 0); }, won ? 1400 : 500); $('endT').textContent = won ? 'Du klarade banan!' : 'Nästan!'; $('endS').textContent = `${S.score} poäng, ${S.hits} slag, bästa rad ${S.best}`;
-    $('endH').textContent = mode === 'cam' ? 'Sträck upp båda händerna för att köra igen' : 'Tryck på mellanslag för att köra igen'; sfx.music(false); handsSince = 0; },
+  end: (won, S, level) => {
+    const stars = starsFor(level, S, won), old = saved[level.id] || { stars: 0, best: 0 }, record = S.score > old.best;
+    saved[level.id] = { stars: Math.max(stars, old.stars), best: Math.max(S.score, old.best) }; store();
+    sfx.music(false); sfx.play(stars ? 'win' : 'lose');
+    $('endT').textContent = level.endless ? `Du klarade ${Math.floor(S.t)} sekunder!` : won ? (level.score === 'punch' ? 'Tiden är ute!' : 'Du klarade banan!') : 'Nästan!';
+    $('endS').textContent = `${S.score} poäng, ${S.hits} slag, bästa rad ${S.best}${record && old.best ? '. Nytt rekord!' : ''}`;
+    $('endStars').innerHTML = starRow(stars); $('next').hidden = LEVELS.indexOf(level) >= LEVELS.length - 1;
+    clearTimeout(endTimer); endTimer = setTimeout(() => { show('end'); game.showHero(stars ? 'cheer' : 'idle', innerWidth > innerHeight ? -3 : 0); for (let i = 0; i < stars; i++) setTimeout(() => sfx.play('star'), 500 + i * 350); }, won ? 1400 : 700);
+  },
 };
 const game = createGame($('view'), ui, sfx), moves = createMoves();
 addEventListener('resize', game.resize);
-function begin() { game.showHero(null); sfx.music(true); game.start(); }
+function begin(level = current) { current = level; clearTimeout(endTimer); game.showHero(null); game.start(level); sfx.music(true, THEMES[level.theme].scale); }
+function select() {
+  clearTimeout(endTimer); game.stopPlay(); game.setTheme('skog'); game.showHero('idle', 0); ui.hint(null);
+  $('cards').innerHTML = LEVELS.map((l, i) => `<button class="card" data-i="${i}" style="background-image:url(${THUMBS[l.id]})"><small>${l.kind}</small><b>${l.name}</b><span>${l.desc}</span><em>${starRow(saved[l.id]?.stars || 0)}${saved[l.id]?.best ? `<u>${saved[l.id].best}</u>` : ''}</em></button>`).join('');
+  $('selH').textContent = mode === 'cam' ? 'Peka med höger arm och håll kvar' : 'Klicka på en bana'; show('select'); sfx.music(true, THEMES.fest.scale);
+}
+$('cards').onclick = e => { const b = e.target.closest('.card'); if (b) { sfx.play('select'); begin(LEVELS[+b.dataset.i]); } };
 
 // ---------- tangentbord ----------
 const keys = new Set(); let alt = 0;
 addEventListener('keydown', e => {
-  if (e.repeat || mode !== 'keys') return; keys.add(e.code);
-  if (e.code === 'Space') { e.preventDefault(); if (document.body.dataset.mode === 'end') return begin(); game.punch(alt++ % 2 ? 'left' : 'right'); }
+  if (e.repeat || mode !== 'keys' || document.body.dataset.mode !== 'play' && e.code !== 'Space') return; keys.add(e.code);
+  if (e.code === 'Space') { const st = document.body.dataset.mode; if (st === 'end') return begin(); if (st !== 'play') return; e.preventDefault(); game.punch(alt++ % 2 ? 'left' : 'right'); }
   if (e.code === 'KeyF') game.punch('left'); if (e.code === 'KeyJ') game.punch('right');
   if (e.code === 'ArrowUp') { e.preventDefault(); game.jump(); } sync();
 });
 addEventListener('keyup', e => { keys.delete(e.code); if (mode === 'keys') sync(); });
 function sync() { game.input.duck = keys.has('ArrowDown'); game.input.x = (keys.has('ArrowRight') ? 1.5 : 0) - (keys.has('ArrowLeft') ? 1.5 : 0); }
-$('keys').onclick = () => { sfx.unlock(); mode = document.body.dataset.in = 'keys'; begin(); };
-$('again').onclick = begin;
+$('keys').onclick = () => { sfx.unlock(); mode = document.body.dataset.in = 'keys'; select(); };
+$('again').onclick = () => { sfx.play('select'); begin(); };
+$('pick').onclick = () => { sfx.play('select'); select(); };
+$('next').onclick = () => { sfx.play('select'); begin(LEVELS[LEVELS.indexOf(current) + 1]); };
+$('mute').onclick = () => { sfx.unlock(); const m = sfx.toggle(); $('mute').textContent = m ? 'Ljud av' : 'Ljud på'; if (!m) sfx.play('select'); };
+
+// ---------- pekaren: högerarmen styr, håll kvar för att välja ----------
+const pointer = createPointer(), DWELL_MS = 1100; let over = null, overT = 0, armedAt = 0;
+function cursorReset() { over?.classList.remove('hot'); over = null; armedAt = performance.now() + 900; pointer.reset(); $('cursor').hidden = true; }
+function aim(lm, aspect, t, now = t) {
+  const p = pointer.update(lm, aspect, t), c = $('cursor'); c.hidden = !p;
+  if (!p) { over?.classList.remove('hot'); over = null; return; }
+  const x = p.x * innerWidth, y = p.y * innerHeight; c.style.transform = `translate(${x}px,${y}px)`;
+  const dist = b => { const r = b.getBoundingClientRect(); return Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - y, 0, y - r.bottom)); };
+  // Närmaste knapp gäller, och den man redan är på släpper inte direkt. Då gör små darrningar inget.
+  let best = null, bd = 40; for (const b of document.querySelectorAll(`#${document.body.dataset.mode} button`)) { if (b.hidden) continue; const d = dist(b) - (b === over ? 28 : 0); if (d < bd) { bd = d; best = b; } }
+  if (best !== over) { over?.classList.remove('hot'); over = best; overT = t; best?.classList.add('hot'); if (best) sfx.play('hover'); }
+  if (now < armedAt) overT = t;
+  const u = over ? Math.min(1, (t - overT) / DWELL_MS) : 0; c.style.setProperty('--p', u);
+  if (u >= 1) { const b = over; cursorReset(); b.click(); }
+}
 
 // ---------- kamera ----------
 let landmarker, video = $('cam'), lastTime = -1;
@@ -88,11 +128,11 @@ function nextStep(t) {
   ck.i++; ck.n = 0; ck.t0 = t; drawSteps(); const s = STEPS[ck.i];
   if (s) { game.showHero(s.id); status(s.title, 0, 'Gör som Kubbe'); return; }
   const miss = STEPS.filter((_, i) => ck.res[i] === 'miss').map(x => x.name.toLowerCase()); game.showHero('cheer');
-  status(miss.length ? 'Nu kör vi ändå!' : 'Kameran står bra!', 1, miss.length ? `Kameran missade: ${miss.join(', ')}. Mer ljus eller ett steg bakåt brukar hjälpa.` : 'Banan börjar strax');
+  status(miss.length ? 'Nu kör vi ändå!' : 'Kameran står bra!', 1, miss.length ? `Kameran missade: ${miss.join(', ')}. Mer ljus eller ett steg bakåt brukar hjälpa.` : 'Nu väljer du bana');
   ck.end = t + (miss.length ? 5000 : 2200); sfx.play('win');
 }
 function check(m, lm, t, was) {
-  if (ck.end) { if (t > ck.end) begin(); return; }
+  if (ck.end) { if (t > ck.end) select(); return; }
   if (ck.i < 0) { // 1. rätt plats, 2. stå still
     let f = framing(lm); if (f && f !== 'none') { ck.tight ||= t; if (t - ck.tight > 18000) f = null; } // trångt rum: gå vidare ändå
     if (f !== ck.issue) { ck.issue = f; ck.since = t; }
@@ -107,17 +147,17 @@ function check(m, lm, t, was) {
   if (left > GIVE_UP_MS) { ck.res[ck.i] = 'miss'; nextStep(t); return; }
   status(s.title, ck.n / s.need, !m.visible ? 'Jag ser dig inte, kliv in i bilden' : left > TIP_MS ? s.tip : 'Gör som Kubbe');
 }
-$('skip').onclick = () => { if (mode === 'cam') begin(); };
+$('skip').onclick = () => { if (mode === 'cam') select(); };
 const log = [];
-function onPose(lm, world, aspect, t) {
+function onPose(lm, world, aspect, t, clockNow) {
   const fw = Math.round(240 * aspect); if ($('fig').width !== fw) $('fig').width = fw;
   const was = !!moves.base, m = moves.update(lm, world, aspect, t); drawFigure(lm);
   const st = document.body.dataset.mode;
+  if (st === 'select' || st === 'end') { aim(lm, aspect, t, clockNow ?? t); return; }
   if (st === 'cal') { check(m, lm, t, was); return; }
   $('lost').hidden = m.visible || st !== 'play';
   game.input.x = m.x; game.input.duck = m.duck; if (m.jump) { game.jump(); log.push([t, 'jump']); } for (const p of m.punches) { game.punch(p); log.push([t, p]); }
   if (m.duck) log.push([t, 'duck']);
-  if (st === 'end') { if (!m.handsUp) handsSince = 0; else if (!handsSince) handsSince = t; else if (t - handsSince > 700) begin(); }
 }
 function poll(now) {
   if (mode !== 'cam' || video.readyState < 2 || video.currentTime === lastTime) return;
@@ -126,4 +166,4 @@ function poll(now) {
 let prev = performance.now(), auto = true;
 function loop(now) { if (auto) { poll(now); game.step((now - prev) / 1000); game.render(); } prev = now; requestAnimationFrame(loop); }
 requestAnimationFrame(loop); ui.hearts(5); game.showHero('idle', innerWidth > innerHeight ? 2.7 : 0);
-window.__t = { game, moves, log, onPose, loadPose, resetCheck, check: () => ck, detect: (v, t) => landmarker.detectForVideo(v, t), stop: () => { auto = false; }, setMode: m => { mode = m; }, begin };
+window.__t = { LEVELS, sfx, select, game, moves, log, onPose, loadPose, resetCheck, check: () => ck, detect: (v, t) => landmarker.detectForVideo(v, t), stop: () => { auto = false; }, setMode: m => { mode = m; }, begin };

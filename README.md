@@ -3,7 +3,8 @@
 Rörelsestyrt spel: slå, ducka, hoppa och kliv åt sidan framför kameran. Kamerabilden lämnar aldrig enheten.
 
 - `npm install`, sedan `npm run build`. Ger `dist/mobbarenan.html` (en fil att öppna direkt) och `dist/web` (för publicering på Vercel).
-- Banan ligger i `LEVEL` högst upp i `src/game.js`, en rad per fiende.
+- Banor och spellägen ligger i `src/levels.js`, världarnas färger i `src/themes.js`, bilderna i menyn i `src/thumbs`.
+- Pekaren (högerarmen) ligger i `src/pointer.js`, alla ljud i `src/sound.js`.
 - Kamerakontrollen före start ligger i `STEPS` i `src/main.js`.
 - Gränserna för rörelserna ligger i `LIMITS` högst upp i `src/moves.js`.
 
