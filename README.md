@@ -1,11 +1,12 @@
 # Mobbarenan
 
-Rörelsestyrd spelsamling: Blockvärlden, hockey, fotboll, tennis, basket, pingis, bowling och golf. Du spelar med hela kroppen framför kameran. Kamerabilden lämnar aldrig enheten.
+Rörelsestyrd spelsamling: Blockvärlden, hockey, fotboll, tennis, basket, pingis, bowling, golf och boxning. Du spelar med hela kroppen framför kameran. Kamerabilden lämnar aldrig enheten.
 
 - `npm install`, sedan `npm run build`. Ger `dist/mobbarenan.html` (en fil att öppna direkt) och `dist/web` (för publicering på Vercel).
 - Banor och spellägen ligger i `src/levels.js`, världarnas färger i `src/themes.js`, bilderna i menyn i `src/thumbs`.
 - Hockey och fotboll ligger i `src/sport.js`, tennis i `src/tennis.js` och basket i `src/basket.js`. Hockeyns och fotbollens lägen i `HOCKEY` och `FOTBOLL` i `src/levels.js`. En ny sport läggs till i `GAMES` i `src/levels.js` och i `engines` i `src/main.js`.
 - Sparkar, svingar, kast och händernas läge tolkas i `src/sportmoves.js`.
+- Boxningen ligger i `src/boxning.js` (slagserierna i `SERIES`, motståndarna i `FOES`) och tolkas i `src/boxmoves.js`, som klarar snabbare serier än `src/moves.js`.
 - Sidan får inte anropa något utanför sig själv (Content-Security-Policy i `src/index.html`). Det stoppar även kroppsmodellens egen statistik till Google.
 - Pekaren (högerarmen) ligger i `src/pointer.js`, alla ljud i `src/sound.js`.
 - Kamerakontrollen före start ligger i `STEPS` i `src/main.js`.

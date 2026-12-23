@@ -57,6 +57,7 @@ export function createSound() {
     ping: () => { tone(1500, 1050, 0.05, 'triangle', 0.7); hiss(3400, 0.025, 0.7); }, pong: () => { tone(980, 720, 0.045, 'triangle', 0.5); hiss(2200, 0.02, 0.35); },
     pin: () => { tone(1150, 640, 0.09, 'triangle', 0.5); hiss(2200, 0.05, 0.6); }, crash: () => { for (let i = 0; i < 7; i++) { const f = 700 + Math.random() * 900, at = i * 0.035 + Math.random() * 0.02; tone(f, f * 0.55, 0.11, 'triangle', 0.42, at); hiss(1400 + f, 0.06, 0.5, at); } tone(130, 50, 0.25, 'sine', 0.7); },
     drive: () => { hiss(600, 0.12, 0.4, 0, 3000); tone(1500, 420, 0.06, 'square', 0.35); tone(210, 70, 0.12, 'sine', 0.8); hiss(3200, 0.05, 1); }, putt: () => { tone(760, 420, 0.06, 'triangle', 0.6); hiss(1800, 0.04, 0.4); }, cup: () => { for (let i = 0; i < 4; i++) tone(420 - i * 40, 260, 0.07, 'triangle', 0.5, i * 0.07); }, splash: () => { hiss(500, 0.6, 0.9, 0, 2200); tone(300, 90, 0.3, 'sine', 0.5); hiss(2600, 0.4, 0.3, 0.12, 900); },
+    smack: () => { tone(260, 70, 0.1, 'square', 0.3); hiss(1500, 0.06, 1); tone(120, 45, 0.14, 'sine', 0.75); }, block: () => { tone(130, 60, 0.09, 'sine', 0.6); hiss(420, 0.07, 0.5); }, bell: () => { for (const at of [0, 0.28, 0.56]) { tone(1180, 1170, 0.7, 'triangle', 0.35, at); tone(2790, 2760, 0.35, 'sine', 0.14, at); } },
     hover: () => tone(880, 990, 0.05, 'triangle', 0.18), select: () => notes([659, 988], 0.07, 0.3), tick: () => tone(1100, 1100, 0.05, 'square', 0.14),
   };
   // Musiken ligger på en egen kanal under effekterna. Varje start tonas in och varje slut tonas ut.

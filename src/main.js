@@ -9,6 +9,7 @@ import { createPingis } from './pingis.js';
 import { createBowling } from './bowling.js';
 import { createGolf } from './golf.js';
 import { createBasket } from './basket.js';
+import { createBoxning } from './boxning.js';
 import { createSportMoves } from './sportmoves.js';
 import { createRec } from './rec.js';
 import { canLink, createTv, createCam } from './link.js';
@@ -47,7 +48,7 @@ const ui = {
 };
 const game = createGame($('view'), ui, sfx), moves = createMoves(), sportMoves = createSportMoves();
 // Varje sport har en motor med samma gränssnitt. En ny sport kopplas in här och i GAMES i levels.js.
-const arena = createSport(game.kit, ui, sfx), engines = { hockey: arena, fotboll: arena, tennis: createTennis(game.kit, ui, sfx), basket: createBasket(game.kit, ui, sfx), pingis: createPingis(game.kit, ui, sfx), bowling: createBowling(game.kit, ui, sfx), golf: createGolf(game.kit, ui, sfx) }; let sport = arena;
+const arena = createSport(game.kit, ui, sfx), engines = { hockey: arena, fotboll: arena, tennis: createTennis(game.kit, ui, sfx), basket: createBasket(game.kit, ui, sfx), pingis: createPingis(game.kit, ui, sfx), bowling: createBowling(game.kit, ui, sfx), golf: createGolf(game.kit, ui, sfx), boxning: createBoxning(game.kit, ui, sfx) }; let sport = arena;
 addEventListener('resize', game.resize);
 function begin(level = current) {
   current = level; seenAt = performance.now(); family = GAMES.find(g => g.levels.includes(level)); clearTimeout(endTimer); game.showHero(null); $('feet').hidden = true;
@@ -63,7 +64,7 @@ const PER = 4; let turn = () => {};
 function pages(el, cards, i, label, draw, per = PER) {
   const n = Math.ceil(cards.length / per); i = Math.max(0, Math.min(n - 1, i)); const list = cards.slice(i * per, i * per + per);
   el.dataset.n = list.length; el.classList.toggle('paged', n > 1); turn = () => { sfx.play('select'); draw((i + 1) % n); };
-  el.innerHTML = list.join('') + (n > 1 ? `<button class="more b"><b>${label[Math.min(i, label.length - 1)]}</b><span>Sida ${i + 1} av ${n}</span></button>` : '');
+  el.innerHTML = list.join('') + (n > 1 ? `<button class="more b"><b>${label[i < n - 1 ? 0 : label.length - 1]}</b><span>Sida ${i + 1} av ${n}</span></button>` : '');
 }
 let homeAt = 0;
 function home(at = homeAt) {
@@ -100,7 +101,7 @@ addEventListener('keydown', e => {
   if (e.code === 'Escape' && document.body.dataset.mode === 'play') { select(); return; }
   if (e.repeat || mode !== 'keys' || document.body.dataset.mode !== 'play' && e.code !== 'Space') return; keys.add(e.code);
   if (e.code === 'Space') { const st = document.body.dataset.mode; if (st === 'end') return begin(); if (st !== 'play') return; e.preventDefault(); if (current.sport) sport.strike(); else game.punch(alt++ % 2 ? 'left' : 'right'); }
-  if (current.sport) { if (e.code === 'ArrowUp') { e.preventDefault(); sport.jump(); } if (current.strike === 'kick' && (e.code === 'KeyF' || e.code === 'KeyJ')) sport.strike(e.code === 'KeyF' ? 'left' : 'right'); sync(); return; }
+  if (current.sport) { if (e.code === 'ArrowUp') { e.preventDefault(); sport.jump(); } if (['kick', 'box'].includes(current.strike) && (e.code === 'KeyF' || e.code === 'KeyJ')) sport.strike(e.code === 'KeyF' ? 'left' : 'right'); sync(); return; }
   if (e.code === 'KeyF') game.punch('left'); if (e.code === 'KeyJ') game.punch('right');
   if (e.code === 'ArrowUp') { e.preventDefault(); game.jump(); } sync();
 });
@@ -110,7 +111,7 @@ addEventListener('blur', () => { keys.clear(); if (mode === 'keys') sync(); });
 const slides = () => (current.slide || ['shoot', 'targets', 'run', 'free', 'minute'].includes(current.play)) && sport.S.state !== 'skate';
 function slide(dt) { if (mode === 'keys' && current.sport && document.body.dataset.mode === 'play' && slides()) sport.input.x = Math.max(-1.3, Math.min(1.3, sport.input.x + (keys.has('ArrowRight') - keys.has('ArrowLeft')) * dt * 1.7)); }
 function sync() {
-  if (current.sport) { if (slides()) return; const k = c => keys.has(c), x = k('ArrowRight') - k('ArrowLeft'), y = k('ArrowUp') ? 0.75 : k('ArrowDown') ? -0.75 : k('Space') ? 0.95 : -0.2; sport.input.x = x * 1.1; sport.input.hands = { left: { x: x * 0.6 - 0.2, y }, right: { x: x * 0.6 + 0.2, y } }; return; }
+  if (current.sport) { if (slides()) return; const k = c => keys.has(c), x = k('ArrowRight') - k('ArrowLeft'), y = k('ArrowUp') ? 0.75 : k('ArrowDown') ? -0.75 : k('Space') ? 0.95 : -0.2; sport.input.x = x * 1.1; sport.input.duck = k('ArrowDown'); sport.input.lean = x; sport.input.hands = { left: { x: x * 0.6 - 0.2, y }, right: { x: x * 0.6 + 0.2, y } }; return; }
   game.input.duck = keys.has('ArrowDown'); game.input.x = (keys.has('ArrowRight') ? 1.5 : 0) - (keys.has('ArrowLeft') ? 1.5 : 0); }
 $('keys').onclick = () => { sfx.unlock(); mode = document.body.dataset.in = 'keys'; home(); };
 $('again').onclick = () => { sfx.play('select'); begin(); };
