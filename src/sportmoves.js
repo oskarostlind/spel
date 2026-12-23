@@ -12,8 +12,9 @@ export const KICK = {
 // Klubbsving: händerna sveper åt samma håll framför kroppen. Mäts i sidled från axlarna, så att kliv inte räknas.
 // Hålls händerna ihop som runt en klubba räcker ett kort svep (grip). Annars krävs större rörelse (first, second), eller en hand tvärs över kroppen (one).
 // seen är lågt satt: står man vriden i sidled, som man gör i hockey, skymmer kroppen den ena handen.
+// Den som redan står med klubban åt sidan skjuter direkt därifrån. Det syns på att axlarna öppnas (open) eller att båda händerna rycker till åt sidan eller uppåt (burst på burstMs).
 // Ett kort svep bort från viloläget kan vara uppladdningen. Då väntar vi waitMs på själva skottet, som går tillbaka genom viloläget.
-export const SWING = { seen: 0.2, near: 0.75, grip: 0.4, gripMin: 0.2, first: 0.75, second: 0.4, one: 0.9, ms: 330, cooldownMs: 600, restMs: 1800, off: 0.1, waitMs: 300, turned: 0.5 };
+export const SWING = { seen: 0.2, near: 0.75, grip: 0.4, gripMin: 0.2, first: 0.75, second: 0.4, one: 0.9, ms: 330, cooldownMs: 600, restMs: 1800, off: 0.1, waitMs: 300, turned: 0.5, burst: 0.85, burstMs: 190, path: 0.9, open: 0.09 };
 // Kast: händerna går uppåt i ett snabbt drag och slutar ovanför axlarna. Mäts från axlarna, så hopp och duck räknas inte.
 // Med två händer räcker ansiktshöjd. Med en hand krävs ett längre och snabbare drag, så att man kan klia sig eller vinka.
 export const THROW = { again: 0.4, top: 0.08, rise: 0.42, riseMs: 400, oneTop: 0.55, oneRise: 1, oneMs: 300, cooldownMs: 700 };
@@ -48,19 +49,25 @@ export function createSportMoves(limits = {}) {
     out.hands = hands = { left: hand(LW) || hands?.left || null, right: hand(RW) || hands?.right || null };
 
     if ([LW, RW].every(i => (lm[i].visibility ?? 1) > SWING.seen)) {
-      const now = { t, l: hand2(LW), r: hand2(RW) }; now.lv = lm[LW].visibility ?? 1; now.rv = lm[RW].visibility ?? 1; now.grip = Math.hypot(now.l.x - now.r.x, now.l.y - now.r.y) < SWING.near;
+      const now = { t, l: hand2(LW), r: hand2(RW) }; now.w = Math.abs(lm[LS].x - lm[RS].x) * aspect / T; now.lv = lm[LW].visibility ?? 1; now.rv = lm[RW].visibility ?? 1; now.grip = Math.hypot(now.l.x - now.r.x, now.l.y - now.r.y) < SWING.near;
       sweep.push(now); while (t - sweep[0].t > SWING.ms) sweep.shift(); rests.push(now); while (t - rests[0].t > SWING.restMs) rests.shift();
       // Skyms en hand gissar modellen var den är, så då räknas bara den hand som syns.
       const use = (p, q) => Math.min(p.lv, q.lv) < 0.55 && Math.min(p.rv, q.rv) > 0.55 ? 'r' : Math.min(p.rv, q.rv) < 0.55 && Math.min(p.lv, q.lv) > 0.55 ? 'l' : null, mid = (p, k) => k ? p[k].x : (p.l.x + p.r.x) / 2;
-      const k0 = use(now, now), rest = median(rests.map(q => mid(q, k0))), need = SWING.grip * (Math.abs(lm[LS].x - lm[RS].x) * aspect / T < SWING.turned ? 0.65 : 1);
-      let hit = false, load = 0;
+      const k0 = use(now, now), rest = median(rests.map(q => mid(q, k0))), need = SWING.grip * (Math.min(...sweep.map(q => q.w)) < SWING.turned ? 0.65 : 1);
+      // Hur långt varje hand har rört sig på burstMs, även när de rör sig åt olika håll i samma slagskott.
+      const quickly = []; for (const q of sweep) if (t - q.t <= SWING.burstMs && (q === now || !quickly.length || q.t - quickly.at(-1).t >= 55)) quickly.push(q); // glest, så att darr mellan bilder inte räknas
+      const run = h => quickly.reduce((sum, q, i) => i ? sum + Math.hypot(q[h].x - quickly[i - 1][h].x, q[h].y - quickly[i - 1][h].y) : 0, 0), pl = run('l'), pr = run('r');
+      const held = sweep[0].grip; // händerna var ihop som runt en klubba när rörelsen började
+      let hit = !quick && held && (pl + pr) / 2 > SWING.path && Math.min(pl, pr) > 0.4, load = 0;
       for (const q of sweep) {
         const k = use(now, q), from = mid(q, k), l = (k ? now[k].x - q[k].x : now.l.x - q.l.x), r = (k ? l : now.r.x - q.r.x), a = Math.max(Math.abs(l), Math.abs(r)), b = Math.min(Math.abs(l), Math.abs(r)), up = Math.abs(now.l.y + now.r.y - q.l.y - q.r.y) / 2, d = mid(now, k) - from;
-        const both = !k && l * r > 0 && a > SWING.first && b > SWING.second, grip = l * r > 0 && now.grip && q.grip && Math.abs(d) > need && b > need / 2 && up < Math.abs(d);
+        const both = !k && l * r > 0 && a > SWING.first && b > SWING.second, grip = l * r > 0 && now.grip && q.grip && Math.abs(d) > need && b > need / 2 && up < Math.abs(d) * (now.w - q.w > SWING.open ? 3.5 : 1);
         // Med en hand: tvärs över kroppen, och mer i sidled än i höjdled. Att bara lyfta armen räknas inte.
         const one = ['l', 'r'].some(k => Math.abs(now[k].x - q[k].x) > SWING.one && now[k].x * q[k].x < 0 && Math.abs(now[k].x) > 0.2 && Math.abs(q[k].x) > 0.2 && Math.abs(now[k].y - q[k].y) < Math.abs(now[k].x - q[k].x) * 0.7);
+        const lx = now.l.x - q.l.x, ly = now.l.y - q.l.y, rx = now.r.x - q.r.x, ry = now.r.y - q.r.y, bx = (lx + rx) / 2, by = (ly + ry) / 2;
+        if (!quick && held && t - q.t <= SWING.burstMs && Math.hypot(bx, by) > SWING.burst && lx * rx + ly * ry > 0 && by > -Math.abs(bx) * 0.5) { hit = true; break; }
         if (!both && !one && !grip) continue;
-        if (quick && (both || one) || (rest - from) * d > 0 && Math.abs(rest - from) > SWING.off) hit = true; else load = 1;
+        if (quick && (both || one) || (rest - from) * d > 0 && Math.abs(rest - from) > SWING.off || now.w - q.w > SWING.open && q.w < 0.62) hit = true; else load = 1;
       }
       if (t - lastSwing > SWING.cooldownMs) { if (!hit && load && !pending) pending = t; if (hit || pending && t - pending > SWING.waitMs) { out.swing = true; lastSwing = t; pending = 0; } } else pending = 0;
     } else { sweep = []; pending = 0; }

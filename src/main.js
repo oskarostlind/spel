@@ -210,7 +210,7 @@ function onPose(lm, world, aspect, t, clockNow) {
   if (st === 'cal') { check(m, k, lm, t, was); return; }
   if (m.visible) seenAt = performance.now();
   if (current.sport) {
-    const S = sport.S; rec.frame(lm, aspect, t, { level: current.id, state: S.phase === 'play' ? S.state : 'slut', st: S.st }); sport.input.x = k.x; sport.input.hands = k.hands; if (m.jump) { sport.jump(); log.push([t, 'jump']); rec.event('hopp', undefined, t); } const kicking = current.strike === 'kick';
+    const S = sport.S; rec.frame(lm, aspect, t, { level: current.id, state: `${S.phase === 'play' ? S.state : 'slut'} ${S.goals}av${S.tries} x${Math.round(S.x * 100)}`, st: S.st }); sport.input.x = k.x; sport.input.hands = k.hands; if (m.jump) { sport.jump(); log.push([t, 'jump']); rec.event('hopp', undefined, t); } const kicking = current.strike === 'kick';
     $('feet').hidden = !kicking || k.feet || !m.visible || S.phase !== 'play';
     if (current.strike === 'throw') { if (k.throw) did(t, 'throw'); return; } // hopp och böjda knän hör till ett kast
     // Skottet räknas även med böjda knän, för så står man i hockey.

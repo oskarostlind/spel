@@ -27,7 +27,7 @@ export function createRec(onChange = () => {}) {
     q.v = [last ? Math.round(t - last.t) : 0, n(q.l[0]), n(q.l[1]), vis(LW), n(q.r[0]), n(q.r[1]), vis(RW), n((lm[LS].x - lm[RS].x) * aspect / T), n(-hx / T), n(q.f[0]), n(q.f[1])];
     ring.push(q); while (t - ring[0].t > 600) ring.shift();
     const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), old = ring.find(p => t - p.t < 330) || q, moving = far(q.l, old.l) > 0.3 || far(q.r, old.r) > 0.3 || Math.abs(q.f[0] - old.f[0]) > 0.2 || Math.abs(q.f[1] - old.f[1]) > 0.2;
-    if (!clip && moving) clip = { t, f: ring.slice(0, -1), ev: [`${info.state}${Math.round(info.st * 10)}`], quiet: t };
+    if (!clip && moving) clip = { t, f: ring.slice(0, -1), ev: [`${info.state} d${Math.round(info.st * 10)}`], quiet: t };
     if (clip) { clip.f.push(q); if (moving) clip.quiet = t; if (t - clip.quiet > 350 || t - clip.t > LONGEST) close(); }
     flush(t);
   }
