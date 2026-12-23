@@ -1,4 +1,7 @@
 import { TENNIS } from './tennis.js';
+import { PINGIS } from './pingis.js';
+import { BOWLING } from './bowling.js';
+import { GOLF } from './golf.js';
 import { BASKET } from './basket.js';
 // Banor och spellägen. En ny bana är en ny post här.
 // list: fasta fiender. gap = sekunder efter föregående, x = -1 vänster, 0 mitten, 1 höger.
@@ -55,6 +58,9 @@ export const GAMES = [
   { id: 'fotboll', name: 'Fotboll', desc: 'Sparka, nicka och stå i mål', thumb: 'f_straff', pick: 'Välj läge', levels: FOTBOLL },
   { id: 'tennis', name: 'Tennis', desc: 'Svinga racketen, tre lägen', thumb: 't_match', pick: 'Välj läge', levels: TENNIS },
   { id: 'basket', name: 'Basket', desc: 'Kasta i korgen och fånga pass', thumb: 'b_straff', pick: 'Välj läge', levels: BASKET },
+  { id: 'pingis', name: 'Pingis', desc: 'Snabba bollar över bordet', thumb: PINGIS[0].id, pick: 'Välj läge', levels: PINGIS },
+  { id: 'bowling', name: 'Bowling', desc: 'Rulla klotet och fäll käglorna', thumb: BOWLING[0].id, pick: 'Välj läge', levels: BOWLING },
+  { id: 'golf', name: 'Golf', desc: 'Svinga klubban och hitta hålet', thumb: GOLF[0].id, pick: 'Välj läge', levels: GOLF },
 ];
 
 export function starsFor(level, S, won) {

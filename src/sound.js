@@ -1,13 +1,14 @@
+import { createMusic } from './music.js';
 // Alla ljud och all musik skapas i kod, så det finns inga ljudfiler att licensiera.
 export function createSound() {
-  let ac, out, bus, noise, timer, silent, muted = false, theme = [220, 262, 294, 330, 392], analyser;
+  let ac, out, noise, timer, silent, muted = false, analyser;
   function unlock() {
     // iPhone tystar webbljud när ringreglaget står på ljudlöst, om sidan inte säger att den spelar upp media.
     try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* äldre Safari */ }
     if (!ac) {
       ac = new (window.AudioContext || window.webkitAudioContext)();
       const comp = ac.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 5; analyser = ac.createAnalyser();
-      out = ac.createGain(); out.gain.value = 1.15; bus = ac.createGain(); bus.gain.value = 0.55; bus.connect(out); out.connect(comp).connect(analyser).connect(ac.destination);
+      out = ac.createGain(); out.gain.value = 1.15; out.connect(comp).connect(analyser).connect(ac.destination);
       noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
       ac.onstatechange = wake;
       if (!navigator.audioSession) { silent = new Audio(quietWav()); silent.loop = true; silent.setAttribute('playsinline', ''); } // samma effekt på äldre iPhone
@@ -53,16 +54,21 @@ export function createSound() {
     skate: () => hiss(4200, 0.14, 0.3, 0, 2200), tackle: () => { tone(110, 40, 0.3, 'square', 0.35); hiss(350, 0.25, 0.9); },
     racket: () => { tone(620, 240, 0.09, 'triangle', 0.7); hiss(1700, 0.05, 0.8); },
     bounce: () => { tone(150, 62, 0.12, 'sine', 0.7); hiss(420, 0.05, 0.35); }, rim: () => { tone(520, 470, 0.3, 'triangle', 0.4); tone(1310, 1240, 0.16, 'square', 0.08); hiss(1500, 0.04, 0.6); }, swish: () => { hiss(3600, 0.28, 0.7, 0, 1100); notes([784, 1047], 0.07, 0.25); }, catch: () => { hiss(900, 0.06, 0.9); tone(210, 110, 0.1, 'sine', 0.7); notes([659, 880], 0.07, 0.25); },
+    ping: () => { tone(1500, 1050, 0.05, 'triangle', 0.7); hiss(3400, 0.025, 0.7); }, pong: () => { tone(980, 720, 0.045, 'triangle', 0.5); hiss(2200, 0.02, 0.35); },
+    pin: () => { tone(1150, 640, 0.09, 'triangle', 0.5); hiss(2200, 0.05, 0.6); }, crash: () => { for (let i = 0; i < 7; i++) { const f = 700 + Math.random() * 900, at = i * 0.035 + Math.random() * 0.02; tone(f, f * 0.55, 0.11, 'triangle', 0.42, at); hiss(1400 + f, 0.06, 0.5, at); } tone(130, 50, 0.25, 'sine', 0.7); },
+    drive: () => { hiss(600, 0.12, 0.4, 0, 3000); tone(1500, 420, 0.06, 'square', 0.35); tone(210, 70, 0.12, 'sine', 0.8); hiss(3200, 0.05, 1); }, putt: () => { tone(760, 420, 0.06, 'triangle', 0.6); hiss(1800, 0.04, 0.4); }, cup: () => { for (let i = 0; i < 4; i++) tone(420 - i * 40, 260, 0.07, 'triangle', 0.5, i * 0.07); }, splash: () => { hiss(500, 0.6, 0.9, 0, 2200); tone(300, 90, 0.3, 'sine', 0.5); hiss(2600, 0.4, 0.3, 0.12, 900); },
     hover: () => tone(880, 990, 0.05, 'triangle', 0.18), select: () => notes([659, 988], 0.07, 0.3), tick: () => tone(1100, 1100, 0.05, 'square', 0.14),
   };
-  function music(on, scale) {
-    clearInterval(timer); if (!on || !ac) return; if (scale) theme = scale; let n = 0; const bars = [0, 3, 2, 4], tune = [0, 2, 4, 2, 3, null, 2, 1, 0, 2, 3, 4, 3, null, 1, null];
-    timer = setInterval(() => {
-      if (muted || document.hidden || ac.state !== 'running') return; const root = theme[bars[(n >> 4) % 4]] / 2, k = tune[n % 16];
-      if (n % 4 === 0) { tone(130, 42, 0.13, 'sine', 0.6, 0, bus); } if (n % 4 === 2) hiss(6500, 0.05, 0.16, 0, 6500, bus); if (n % 8 === 4) hiss(1500, 0.1, 0.3, 0, 900, bus);
-      if (n % 2 === 0) tone(root, root, 0.22, 'triangle', 0.4, 0, bus); if (k !== null && (n >> 5) % 3 !== 2) tone(theme[k] * 2, theme[k] * 2, 0.17, 'square', 0.075, 0, bus); n++;
-    }, 185);
+  // Musiken ligger på en egen kanal under effekterna. Varje start tonas in och varje slut tonas ut.
+  let songs = null, chan = null, want = null, quiet = false; const LEVEL = 0.34;
+  function music(on, name = 'meny') {
+    if (on && want === name && timer) return; clearInterval(timer); timer = null; want = on ? name : null; if (!ac) return;
+    if (chan) { const c = chan; c.gain.cancelScheduledValues(ac.currentTime); c.gain.setTargetAtTime(0, ac.currentTime, 0.12); setTimeout(() => c.disconnect(), 900); songs.stop(); chan = songs = null; }
+    if (!on || quiet) return;
+    chan = ac.createGain(); chan.gain.setValueAtTime(0, ac.currentTime); chan.gain.linearRampToValueAtTime(LEVEL, ac.currentTime + 0.8); chan.connect(out); songs = createMusic(ac, chan); songs.set(name);
+    const fill = () => { if (!document.hidden && ac.state === 'running') songs.fill(ac.currentTime + 0.5); }; fill(); timer = setInterval(fill, 150);
   }
-  return { unlock, music, play: n => { if (!ac || muted) return; wake(); S[n]?.(); }, toggle: () => { muted = !muted; if (out) out.gain.value = muted ? 0 : 1.15; return muted; },
+  function hush(q) { const name = want; quiet = q; if (name) { music(false); music(true, name); want = name; } }
+  return { unlock, music, hush, song: () => ({ want, ...songs?.where() }), play: n => { if (!ac || muted) return; wake(); S[n]?.(); }, toggle: () => { muted = !muted; if (out) out.gain.value = muted ? 0 : 1.15; return muted; },
     level: () => { const a = new Float32Array(analyser.fftSize); analyser.getFloatTimeDomainData(a); return Math.max(...a.map(Math.abs)); }, state: () => ac?.state, names: Object.keys(S) };
 }

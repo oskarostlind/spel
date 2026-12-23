@@ -5,14 +5,16 @@ import { createSound } from './sound.js';
 import { createPointer } from './pointer.js';
 import { createSport } from './sport.js';
 import { createTennis } from './tennis.js';
+import { createPingis } from './pingis.js';
+import { createBowling } from './bowling.js';
+import { createGolf } from './golf.js';
 import { createBasket } from './basket.js';
 import { createSportMoves } from './sportmoves.js';
 import { createRec } from './rec.js';
 import { GAMES, LEVELS, starsFor } from './levels.js';
-import { THEMES } from './themes.js';
 
 const $ = id => document.getElementById(id), sfx = createSound();
-const HINT = { punch: 'SLÅ!', duck: 'DUCKA!', jump: 'HOPPA!', side: 'KLIV ÅT SIDAN!', left: 'VÄNSTER!', right: 'HÖGER!', shoot: 'SKJUT!', kick: 'SPARKA!', save: 'RÄDDA!', swing: 'SVINGA!', throw: 'KASTA!', catch: 'FÅNGA!' };
+const HINT = { punch: 'SLÅ!', duck: 'DUCKA!', jump: 'HOPPA!', side: 'KLIV ÅT SIDAN!', left: 'VÄNSTER!', right: 'HÖGER!', shoot: 'SKJUT!', kick: 'SPARKA!', save: 'RÄDDA!', swing: 'SVINGA!', golf: 'SVINGA!', putt: 'PUTTA!', roll: 'RULLA!', throw: 'KASTA!', catch: 'FÅNGA!' };
 let mode = 'menu', current = LEVELS[0], family = GAMES[0], endTimer;
 let saved = {}; try { saved = JSON.parse(localStorage.getItem('mobbarenan') || '{}'); } catch { /* privat läge */ }
 const store = () => { try { localStorage.setItem('mobbarenan', JSON.stringify(saved)); } catch { /* privat läge */ } };
@@ -41,13 +43,12 @@ const ui = {
 };
 const game = createGame($('view'), ui, sfx), moves = createMoves(), sportMoves = createSportMoves();
 // Varje sport har en motor med samma gränssnitt. En ny sport kopplas in här och i GAMES i levels.js.
-const arena = createSport(game.kit, ui, sfx), engines = { hockey: arena, fotboll: arena, tennis: createTennis(game.kit, ui, sfx), basket: createBasket(game.kit, ui, sfx) }; let sport = arena;
+const arena = createSport(game.kit, ui, sfx), engines = { hockey: arena, fotboll: arena, tennis: createTennis(game.kit, ui, sfx), basket: createBasket(game.kit, ui, sfx), pingis: createPingis(game.kit, ui, sfx), bowling: createBowling(game.kit, ui, sfx), golf: createGolf(game.kit, ui, sfx) }; let sport = arena;
 addEventListener('resize', game.resize);
-const ARENA_SCALE = { hockey: [196, 233, 262, 294, 349], fotboll: [262, 294, 330, 392, 440], tennis: [220, 247, 277, 330, 370], basket: [220, 262, 294, 330, 392] };
 function begin(level = current) {
   current = level; seenAt = performance.now(); family = GAMES.find(g => g.levels.includes(level)); clearTimeout(endTimer); game.showHero(null); $('feet').hidden = true;
-  if (level.sport) { game.stopPlay(); sport.stop(); sport = engines[level.sport]; game.use(sport); sport.S.grip = saved.grip || 'right'; sportMoves.reset(); sport.start(level); sfx.music(true, ARENA_SCALE[level.sport]); return; }
-  sport.stop(); game.use(null); game.start(level); sfx.music(true, THEMES[level.theme].scale);
+  if (level.sport) { game.stopPlay(); sport.stop(); sport = engines[level.sport]; game.use(sport); sport.S.grip = saved.grip || 'right'; sportMoves.reset(); sport.start(level); sfx.music(true, level.sport); return; }
+  sport.stop(); game.use(null); game.start(level); sfx.music(true, level.theme);
 }
 // Lugn bakgrund bakom menyerna.
 function backdrop(g) { clearTimeout(endTimer); sport.stop(); game.stopPlay(); ui.hint(null); if (g.id === 'block') { game.use(null); game.setTheme('skog'); game.showHero('idle', 0); } else { sport = engines[g.id]; game.use(sport); sport.show(g.id); } }
@@ -64,7 +65,7 @@ let homeAt = 0;
 function home(at = homeAt) {
   homeAt = at; backdrop(GAMES[0]); $('homeH').textContent = mode === 'cam' ? POINT : 'Klicka på ett spel';
   pages($('games'), GAMES.map((g, i) => card(g, i, g.thumb, '', `<i class="on">★</i> ${g.levels.reduce((n, l) => n + (saved[l.id]?.stars || 0), 0)}/${g.levels.length * 3}`)), at, ['Fler spel', 'Tillbaka'], home);
-  show('home'); sfx.music(true, THEMES.fest.scale);
+  show('home'); sfx.music(true, 'meny');
 }
 // Hockeyn frågar en gång vilken hand som är längst ner på klubban. Svaret sparas och kan bytas i menyn.
 const GRIPS = [{ id: 'left', name: 'Vänster', desc: 'Vänster hand längst ner' }, { id: 'right', name: 'Höger', desc: 'Höger hand längst ner' }];
@@ -78,7 +79,7 @@ function select(g = family, at = 0) {
   family = g; if (g.id === 'hockey' && !saved.grip) { grips(); return; }
   backdrop(g); $('regrip').hidden = g.id !== 'hockey'; $('regrip').textContent = 'Fattning: ' + (GRIPS.find(q => q.id === saved.grip)?.name || ''); $('selT').textContent = g.pick; 
   pages($('cards'), g.levels.map((l, i) => card(l, i, l.id, l.sport ? '' : l.kind, starRow(saved[l.id]?.stars || 0) + (saved[l.id]?.best ? `<u>${saved[l.id].best}</u>` : ''))), at, g.id === 'block' ? ['Fler lägen', 'Banorna'] : ['Fler lägen', 'Tillbaka'], i => select(g, i), g.id === 'block' ? 3 : PER);
-  $('selH').textContent = mode === 'cam' ? POINT : 'Klicka för att välja'; show('select'); sfx.music(true, THEMES.fest.scale);
+  $('selH').textContent = mode === 'cam' ? POINT : 'Klicka för att välja'; show('select'); sfx.music(true, 'meny');
 }
 $('cards').onclick = e => { if (e.target.closest('.more')) return turn(); const b = e.target.closest('.card'); if (b) { sfx.play('select'); begin(family.levels[+b.dataset.i]); } };
 $('games').onclick = e => { if (e.target.closest('.more')) return turn(); const b = e.target.closest('.card'); if (b) { sfx.play('select'); select(GAMES[+b.dataset.i]); } };
@@ -99,7 +100,7 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => { keys.delete(e.code); if (mode === 'keys') sync(); });
 addEventListener('blur', () => { keys.clear(); if (mode === 'keys') sync(); });
 // I skottlägena glider siktet så länge pilen hålls nere och stannar kvar när den släpps.
-const slides = () => ['shoot', 'targets', 'run', 'free', 'minute'].includes(current.play) && sport.S.state !== 'skate';
+const slides = () => (current.slide || ['shoot', 'targets', 'run', 'free', 'minute'].includes(current.play)) && sport.S.state !== 'skate';
 function slide(dt) { if (mode === 'keys' && current.sport && document.body.dataset.mode === 'play' && slides()) sport.input.x = Math.max(-1.3, Math.min(1.3, sport.input.x + (keys.has('ArrowRight') - keys.has('ArrowLeft')) * dt * 1.7)); }
 function sync() {
   if (current.sport) { if (slides()) return; const k = c => keys.has(c), x = k('ArrowRight') - k('ArrowLeft'), y = k('ArrowUp') ? 0.75 : k('ArrowDown') ? -0.75 : k('Space') ? 0.95 : -0.2; sport.input.x = x * 1.1; sport.input.hands = { left: { x: x * 0.6 - 0.2, y }, right: { x: x * 0.6 + 0.2, y } }; return; }
@@ -109,6 +110,11 @@ $('again').onclick = () => { sfx.play('select'); begin(); };
 $('pick').onclick = () => { sfx.play('select'); select(family, pageOf()); };
 $('next').onclick = () => { sfx.play('select'); begin(family.levels[family.levels.indexOf(current) + 1]); };
 $('mute').onclick = () => { sfx.unlock(); const m = sfx.toggle(); $('mute').textContent = m ? 'Ljud av' : 'Ljud på'; if (!m) sfx.play('select'); };
+
+// Bara musiken kan stängas av. Valet sparas. Knappen finns på startsidan och bland spelen, och tangenten M gör samma sak.
+function tunes(flip) { if (flip) { saved.tyst = !saved.tyst; store(); } sfx.hush(!!saved.tyst); for (const id of ['tune', 'tune2']) $(id).textContent = saved.tyst ? 'Musik av' : 'Musik på'; }
+$('tune').onclick = $('tune2').onclick = () => { sfx.unlock(); tunes(true); sfx.play('select'); }; tunes();
+addEventListener('keydown', e => { if (e.code === 'KeyM' && !e.repeat && e.target.tagName !== 'INPUT') tunes(true); });
 
 // ---------- pekaren: ena handen styr, håll kvar för att välja ----------
 const pointer = createPointer(), DWELL_MS = 850, OPEN_MS = 900; let over = null, held = 0, lastAim = 0, openFor = 0;
@@ -221,6 +227,7 @@ function onPose(lm, world, aspect, t, clockNow) {
   if (current.sport) {
     const S = sport.S; rec.frame(lm, aspect, t, { level: current.id, state: `${S.phase === 'play' ? S.state : 'slut'} ${S.goals}av${S.tries} x${Math.round(S.x * 100)}`, st: S.st }); sport.input.x = k.x; sport.input.hands = k.hands; if (m.jump) { sport.jump(); log.push([t, 'jump']); rec.event('hopp', undefined, t); } const kicking = current.strike === 'kick';
     $('feet').hidden = !kicking || k.feet || !m.visible || S.phase !== 'play';
+    if (sport.track) { const hit = sport.track(lm, aspect, t, k); if (hit) did(t, hit.name, hit); return; } // sporten tolkar sina egna rörelser
     if (current.strike === 'throw') { if (k.throw) did(t, 'throw'); return; } // hopp och böjda knän hör till ett kast
     // Skottet räknas även med böjda knän, för så står man i hockey.
     if (kicking ? k.kick : k.swing) did(t, kicking ? 'kick' : 'swing', kicking ? k.kick : undefined);

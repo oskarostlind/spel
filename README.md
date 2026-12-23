@@ -1,6 +1,6 @@
 # Mobbarenan
 
-Rörelsestyrd spelsamling: Blockvärlden, hockey, fotboll, tennis och basket. Du spelar med hela kroppen framför kameran. Kamerabilden lämnar aldrig enheten.
+Rörelsestyrd spelsamling: Blockvärlden, hockey, fotboll, tennis, basket, pingis, bowling och golf. Du spelar med hela kroppen framför kameran. Kamerabilden lämnar aldrig enheten.
 
 - `npm install`, sedan `npm run build`. Ger `dist/mobbarenan.html` (en fil att öppna direkt) och `dist/web` (för publicering på Vercel).
 - Banor och spellägen ligger i `src/levels.js`, världarnas färger i `src/themes.js`, bilderna i menyn i `src/thumbs`.
