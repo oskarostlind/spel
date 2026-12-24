@@ -20,11 +20,11 @@ const mm = r => Math.round(r * MM), darts = n => `${n} ${n === 1 ? 'pil' : 'pila
 export const DARTS = [
   { id: 'd_301', name: '301', desc: 'Gå ner till noll på så få pilar som möjligt', play: 'solo', intro: ['301', 'Lyft pilen, håll stilla och kasta'], stars: (S, won) => !won ? 0 : S.tries <= 12 ? 3 : S.tries <= 20 ? 2 : 1, sum: S => S.left[0] ? `${S.left[0]} kvar efter ${darts(S.tries)}` : `ute på ${darts(S.tries)}`, tail: S => `bästa omgång ${S.best}` },
   { id: 'd_duell', name: '301 duell', desc: 'Två spelare turas om, först till noll vinner', play: 'duel', intro: ['301 DUELL', 'Tre pilar var, sedan byter ni'], stars: (S, won) => won ? 3 : 0, title: (S, won) => won ? `Spelare ${S.who + 1} vann!` : 'Ingen vann', sum: S => `ute på ${darts(S.thrown[S.who])}, motståndaren hade ${S.left[1 - S.who]} kvar`, tail: S => `bästa omgång ${S.best}` },
-  { id: 'd_mitten', name: 'Närmast mitten', desc: 'Nio pilar, varje millimeter räknas', play: 'bull', tries: SHOTS, intro: ['NÄRMAST MITTEN', 'Ju närmare bullseye, desto mer poäng'], stars: S => three(S.score, 250, 480, 660), sum: S => S.near === null ? 'ingen pil nära' : `närmaste pilen ${mm(S.near)} mm från mitten`, tail: S => `snitt ${S.tries ? mm(S.total / S.tries) : 0} mm` },
+  { id: 'd_mitten', name: 'Närmast mitten', desc: 'Nio pilar, varje millimeter räknas', play: 'bull', tries: SHOTS, intro: ['NÄRMAST MITTEN', 'Ju närmare bullseye, desto mer poäng'], stars: S => three(S.score, 300, 500, 680), sum: S => S.near === null ? 'ingen pil nära' : `närmaste pilen ${mm(S.near)} mm från mitten`, tail: S => `snitt ${S.tries ? mm(S.total / S.tries) : 0} mm` },
 ].map(l => ({ ...l, kind: 'Dart', sport: 'dart', strike: 'throw' }));
 
 const GAIN = { x: 1 / 0.36, y: 1 / 0.3 };              // så långt flyttas siktet när handen flyttas en bållängd
-const WIDE = 0.26, TIGHT = 0.055, SET_S = 1.1, TIRED_S = 4.5; // ringens radie: direkt, när handen varit stilla i SET_S sekunder, och armen tröttnar efter TIRED_S
+const WIDE = 0.2, TIGHT = 0.045, SET_S = 0.8, TIRED_S = 7; // ringens radie: direkt, när handen varit stilla i SET_S sekunder, och armen tröttnar efter TIRED_S
 const PIN_MS = 200, MOVE_MS = 400, NEAR = 0.2, FLY = 0.28; // stilla så länge för att siktet ska fästa, och för att flytta det till ett nytt ställe
 export function createDart(kit, ui, sfx) {
   const { THREE, renderer, canvas, cube, box, joint, mat, glow } = kit, camera = new THREE.PerspectiveCamera(40, 16 / 9, 0.05, 60), moves = createDartMoves();
@@ -103,7 +103,7 @@ export function createDart(kit, ui, sfx) {
   function land() {
     const q = shot, h = region(q.x, q.y), miss = !h.pts; q.wob = 1; if (Math.hypot(q.x, q.y) < 1.38) stuck.push(q); shot = null; sfx.play(miss ? 'aww' : 'dart'); S.res.push(!miss); if (miss) S.hurt++; else S.hits++; ui.dots(S.res, TURN); set('hit'); zoom = 1; look = { x: q.x, y: q.y };
     if (!miss) { lit(h); burst(q.x, q.y, [CREAM, GOLD, h.mult > 1 ? CORAL : CREAM], h.mult > 1 ? 16 : 6, 1.6); } const big = h.mult === 3 || h.pts === 50; if (big) { crowdUp = 1.4; flash = 1; sfx.play('cheer'); } else if (h.mult === 2) { crowdUp = 0.8; sfx.play('gold'); }
-    if (level.play === 'bull') { const d = Math.min(h.r, 1.2), p = Math.max(0, Math.round(100 - d * MM * 2)); S.total += d; S.score += p; if (S.near === null || d < S.near) S.near = d; if (h.pts === 50) S.goals++; if (p >= 80 && !big) crowdUp = 0.8; rows[0].push(`${mm(d)} MM  +${p}`); ui.pop(`${mm(d)} MM! +${p}`); next = S.tries >= SHOTS ? 'end' : S.res.length >= TURN ? 'pull' : null; ui.score(S.score, 0); slates(); return; }
+    if (level.play === 'bull') { const d = Math.min(h.r, 1.2), p = Math.max(0, Math.round(100 - d * MM * 1.2)); S.total += d; S.score += p; if (S.near === null || d < S.near) S.near = d; if (h.pts === 50) S.goals++; if (p >= 80 && !big) crowdUp = 0.8; rows[0].push(`${mm(d)} MM  +${p}`); ui.pop(`${mm(d)} MM! +${p}`); next = S.tries >= SHOTS ? 'end' : S.res.length >= TURN ? 'pull' : null; ui.score(S.score, 0); slates(); return; }
     const w = S.who, now = S.left[w] - h.pts; S.goals += h.mult > 1; turn += h.pts;
     if (now < 0) { S.left[w] = before; turn = 0; rows[w].push('TJOCK'); ui.pop(`${h.name}, TJOCK!`); sfx.play('low'); next = 'pull'; } // för mycket: omgången räknas inte
     else { S.left[w] = now; ui.pop(h.mult > 1 && h.pts !== 50 && h.pts !== 25 ? `${h.name}! ${h.pts}` : miss ? h.name + '!' : h.pts === 50 ? h.name + ' 50' : h.name); next = !now ? 'end' : S.res.length >= TURN ? 'pull' : null; if (next) { S.best = Math.max(S.best, turn); rows[w].push(String(turn)); } }
@@ -128,6 +128,7 @@ export function createDart(kit, ui, sfx) {
   function track(lm, aspect, t) {
     const r = moves.update(lm, aspect, t); if (!r) { sideways = 0; aim = null; return null; } key = null; sideways = r.turned && r.hand ? sideways + 0.033 : 0; const dt = aim ? clamp((t - aim.t) / 1000, 0, 0.1) : 0; aim = { hand: r.hand, low: r.low, t };
     if (S.phase !== 'play' || S.state !== 'ready') { unaim(); return null; }
+    if (r.lost) return null; // siktet står kvar tills handen hittas igen
     if (r.throw !== null) { slowAt = 0; return { name: 'pil', side: r.hand, power: r.throw }; } // strike använder ringen som den satt innan kastet
     if (r.weak && pin) slowAt = clock; if (!r.hand || !r.low || r.turned) { unaim(); return null; }
     if (hand && hand.k !== r.hand) unaim(); S.side = r.hand;
