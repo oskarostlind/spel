@@ -11,6 +11,8 @@ export const SONGS = {
   fest: { bpm: 120, key: 60, scale: MAJ, swing: 0.12, a: [0, 5, 3, 4], b: [3, 4, 0, 5], c: [1, 4, 2, 5], beat: 'clap', bass: 'pop', comp: 'off', lead: 'marimba', chord: 'keys', seed: 53 },
   frost: { bpm: 116, key: 55, scale: LYD, swing: 0, a: [0, 4, 1, 5], b: [5, 3, 0, 1], c: [2, 5, 1, 4], beat: 'broken', bass: 'pop', comp: 'arp', lead: 'bell', chord: 'pad', seed: 67 },
   natt: { bpm: 112, key: 49, scale: MIN, swing: 0.08, a: [0, 3, 5, 4], b: [2, 6, 5, 6], c: [3, 0, 3, 4], beat: 'drive', bass: 'eight', comp: 'off', lead: 'pluck', chord: 'organ', seed: 71 },
+  natur: { bpm: 122, key: 55, scale: MAJ, swing: 0.1, a: [0, 4, 5, 3], b: [3, 4, 0, 5], c: [1, 3, 5, 4], beat: 'clap', bass: 'pop', comp: 'arp', lead: 'pluck', chord: 'keys', seed: 191 },
+  blocklopp: { bpm: 130, key: 53, scale: MIX, swing: 0, a: [0, 6, 3, 0], b: [3, 4, 0, 6], c: [5, 3, 1, 4], beat: 'drive', bass: 'sync', comp: 'off', lead: 'bell', chord: 'organ', seed: 197 },
   hockey: { bpm: 128, key: 52, scale: MIX, swing: 0, a: [0, 6, 3, 0], b: [3, 0, 6, 4], c: [5, 3, 1, 4], beat: 'rock', bass: 'eight', comp: 'stab', lead: 'reed', chord: 'organ', seed: 83 },
   fotboll: { bpm: 114, key: 57, scale: MAJ, swing: 0.06, a: [0, 1, 4, 0], b: [3, 2, 1, 4], c: [5, 1, 3, 4], beat: 'samba', bass: 'sync', comp: 'off', lead: 'reed', chord: 'keys', seed: 97 },
   tennis: { bpm: 106, key: 55, scale: MAJ, swing: 0.16, a: [0, 2, 3, 4], b: [5, 3, 0, 4], c: [1, 2, 3, 4], beat: 'soft', bass: 'pop', comp: 'off', lead: 'pluck', chord: 'keys', seed: 101 },

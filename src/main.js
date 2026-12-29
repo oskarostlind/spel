@@ -11,6 +11,7 @@ import { createGolf } from './golf.js';
 import { createBasket } from './basket.js';
 import { createBoxning } from './boxning.js';
 import { createDart } from './dart.js';
+import { createSpring } from './spring.js';
 import { createSportMoves } from './sportmoves.js';
 import { createRec } from './rec.js';
 import { canLink, createTv, createCam } from './link.js';
@@ -18,7 +19,7 @@ import qrcode from 'qrcode-generator';
 import { GAMES, LEVELS, starsFor } from './levels.js';
 
 const $ = id => document.getElementById(id), sfx = createSound();
-const HINT = { punch: 'SLÅ!', duck: 'DUCKA!', jump: 'HOPPA!', side: 'KLIV ÅT SIDAN!', left: 'VÄNSTER!', right: 'HÖGER!', shoot: 'SKJUT!', kick: 'SPARKA!', save: 'RÄDDA!', swing: 'SVINGA!', golf: 'SVINGA!', putt: 'PUTTA!', roll: 'RULLA!', throw: 'KASTA!', catch: 'FÅNGA!', lift: 'LYFT PILEN', still: 'SIKTA OCH HÅLL STILLA', dart: 'KASTA!', fetch: 'SÄNK HANDEN, TA NY PIL', turn: 'VÄND BRÖSTET MOT TV:N' };
+const HINT = { punch: 'SLÅ!', duck: 'DUCKA!', run: 'SPRING!', jump: 'HOPPA!', side: 'KLIV ÅT SIDAN!', left: 'VÄNSTER!', right: 'HÖGER!', shoot: 'SKJUT!', kick: 'SPARKA!', save: 'RÄDDA!', swing: 'SVINGA!', golf: 'SVINGA!', putt: 'PUTTA!', roll: 'RULLA!', throw: 'KASTA!', catch: 'FÅNGA!', lift: 'LYFT PILEN', still: 'SIKTA OCH HÅLL STILLA', dart: 'KASTA!', fetch: 'SÄNK HANDEN, TA NY PIL', turn: 'VÄND BRÖSTET MOT TV:N' };
 let mode = 'menu', current = LEVELS[0], family = GAMES[0], endTimer;
 let saved = {}; try { saved = JSON.parse(localStorage.getItem('mobbarenan') || '{}'); } catch { /* privat läge */ }
 const store = () => { try { localStorage.setItem('mobbarenan', JSON.stringify(saved)); } catch { /* privat läge */ } };
@@ -43,17 +44,17 @@ const ui = {
     sfx.music(false); sfx.play(stars ? 'win' : 'lose');
     $('endT').textContent = level.title ? level.title(S, won) : level.sport ? (level.time ? 'Tiden är ute!' : !won && level.play === 'run' ? 'Nästan!' : ['Bra kämpat!', 'Bra spelat!', 'Grymt jobbat!', 'Mästare!'][stars]) : level.endless ? `Du klarade ${Math.floor(S.t)} sekunder!` : won ? (level.score === 'punch' ? 'Tiden är ute!' : 'Du klarade banan!') : 'Nästan!';
     $('endS').textContent = `${S.score} poäng, ${level.sum ? level.sum(S) : S.hits + ' slag'}${level.tail ? ', ' + level.tail(S) : `, bästa rad ${S.best}`}${record && old.best ? '. Nytt rekord!' : ''}`;
-    $('endStars').innerHTML = starRow(stars); $('next').hidden = family.levels.indexOf(level) >= family.levels.length - 1; $('next').textContent = level.sport ? 'Nästa läge' : 'Nästa bana'; $('pick').textContent = family.pick;
+    $('endStars').innerHTML = starRow(stars); $('next').hidden = family.levels.indexOf(level) >= family.levels.length - 1; $('next').textContent = level.sport && level.sport !== 'spring' ? 'Nästa läge' : 'Nästa bana'; $('pick').textContent = family.pick;
     clearTimeout(endTimer); endTimer = setTimeout(() => { show('end'); if (!level.sport) game.showHero(stars ? 'cheer' : 'idle', innerWidth > innerHeight ? -3 : 0); for (let i = 0; i < stars; i++) setTimeout(() => sfx.play('star'), 500 + i * 350); }, won ? 1400 : 700);
   },
 };
 const game = createGame($('view'), ui, sfx), moves = createMoves(), sportMoves = createSportMoves();
 // Varje sport har en motor med samma gränssnitt. En ny sport kopplas in här och i GAMES i levels.js.
-const arena = createSport(game.kit, ui, sfx), engines = { hockey: arena, fotboll: arena, tennis: createTennis(game.kit, ui, sfx), basket: createBasket(game.kit, ui, sfx), pingis: createPingis(game.kit, ui, sfx), bowling: createBowling(game.kit, ui, sfx), golf: createGolf(game.kit, ui, sfx), boxning: createBoxning(game.kit, ui, sfx), dart: createDart(game.kit, ui, sfx) }; let sport = arena;
+const arena = createSport(game.kit, ui, sfx), engines = { hockey: arena, fotboll: arena, tennis: createTennis(game.kit, ui, sfx), basket: createBasket(game.kit, ui, sfx), pingis: createPingis(game.kit, ui, sfx), bowling: createBowling(game.kit, ui, sfx), golf: createGolf(game.kit, ui, sfx), boxning: createBoxning(game.kit, ui, sfx), dart: createDart(game.kit, ui, sfx), spring: createSpring(game.kit, ui, sfx) }; let sport = arena;
 addEventListener('resize', game.resize);
 function begin(level = current) {
   current = level; seenAt = performance.now(); family = GAMES.find(g => g.levels.includes(level)); clearTimeout(endTimer); game.showHero(null); $('feet').hidden = true;
-  if (level.sport) { game.stopPlay(); sport.stop(); sport = engines[level.sport]; game.use(sport); sport.S.grip = saved.grip || 'right'; sportMoves.reset(); sport.start(level); sfx.music(true, level.sport); game.warm(); return; }
+  if (level.sport) { game.stopPlay(); sport.stop(); sport = engines[level.sport]; game.use(sport); sport.S.grip = saved.grip || 'right'; sportMoves.reset(); sport.start(level); sfx.music(true, level.music || level.sport); game.warm(); return; }
   sport.stop(); game.use(null); game.start(level); game.warm(); sfx.music(true, level.theme);
 }
 // Lugn bakgrund bakom menyerna.
@@ -250,7 +251,7 @@ function onPose(lm, world, aspect, t) {
   if (st === 'cal') { check(m, k, lm, t, was); return; }
   if (m.visible) seenAt = performance.now();
   if (current.sport) {
-    const S = sport.S; rec.frame(lm, aspect, t, { level: current.id, state: `${S.phase === 'play' ? S.state : 'slut'} ${S.goals}av${S.tries} x${Math.round(S.x * 100)}`, st: S.st }); sport.input.x = k.x; sport.input.hands = k.hands; if (m.jump) { sport.jump(); log.push([t, 'jump']); rec.event('hopp', undefined, t); } const kicking = current.strike === 'kick';
+    const S = sport.S; rec.frame(lm, aspect, t, { level: current.id, state: `${S.phase === 'play' ? S.state : 'slut'} ${S.goals}av${S.tries} x${Math.round(S.x * 100)}${S.pace === undefined ? '' : ` fart${Math.round(S.pace * 100)}`}`, st: S.st }); sport.input.x = k.x; sport.input.hands = k.hands; if (m.jump) { sport.jump(); log.push([t, 'jump']); rec.event('hopp', undefined, t); } const kicking = current.strike === 'kick';
     $('feet').hidden = !kicking || k.feet || !m.visible || S.phase !== 'play';
     if (sport.track) { const hit = sport.track(lm, aspect, t, k); if (hit) did(t, hit.name, hit); return; } // sporten tolkar sina egna rörelser
     if (current.strike === 'throw') { if (k.throw) did(t, 'throw'); return; } // hopp och böjda knän hör till ett kast

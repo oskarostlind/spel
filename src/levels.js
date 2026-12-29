@@ -5,6 +5,7 @@ import { GOLF } from './golf.js';
 import { BASKET } from './basket.js';
 import { BOXNING } from './boxning.js';
 import { DARTS } from './dart.js';
+import { SPRING } from './spring.js';
 // Banor och spellägen. En ny bana är en ny post här.
 // list: fasta fiender. gap = sekunder efter föregående, x = -1 vänster, 0 mitten, 1 höger.
 // gen(n, r): skapar fiende nummer n. time: hur länge spelet pågår.
@@ -56,6 +57,7 @@ const FOTBOLL = [
 // Startmenyn. En ny sport är en ny post här.
 export const GAMES = [
   { id: 'block', name: 'Blockvärlden', desc: 'Slå monster, ducka och hoppa', thumb: 'skog', pick: 'Välj bana', levels: LEVELS },
+  { id: 'spring', name: 'Springbanan', desc: 'Spring, hoppa och samla, inga fiender', thumb: SPRING[0].id, pick: 'Välj bana', levels: SPRING },
   { id: 'hockey', name: 'Hockey', desc: 'Skjut, rädda och åk förbi', thumb: 'h_straff', pick: 'Välj läge', levels: HOCKEY },
   { id: 'fotboll', name: 'Fotboll', desc: 'Sparka, nicka och stå i mål', thumb: 'f_straff', pick: 'Välj läge', levels: FOTBOLL },
   { id: 'tennis', name: 'Tennis', desc: 'Svinga racketen, tre lägen', thumb: 't_match', pick: 'Välj läge', levels: TENNIS },

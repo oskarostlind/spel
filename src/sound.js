@@ -59,8 +59,11 @@ export function createSound() {
     drive: () => { hiss(600, 0.12, 0.4, 0, 3000); tone(1500, 420, 0.06, 'square', 0.35); tone(210, 70, 0.12, 'sine', 0.8); hiss(3200, 0.05, 1); }, putt: () => { tone(760, 420, 0.06, 'triangle', 0.6); hiss(1800, 0.04, 0.4); }, cup: () => { for (let i = 0; i < 4; i++) tone(420 - i * 40, 260, 0.07, 'triangle', 0.5, i * 0.07); }, splash: () => { hiss(500, 0.6, 0.9, 0, 2200); tone(300, 90, 0.3, 'sine', 0.5); hiss(2600, 0.4, 0.3, 0.12, 900); },
     smack: () => { tone(260, 70, 0.1, 'square', 0.3); hiss(1500, 0.06, 1); tone(120, 45, 0.14, 'sine', 0.75); }, block: () => { tone(130, 60, 0.09, 'sine', 0.6); hiss(420, 0.07, 0.5); }, bell: () => { for (const at of [0, 0.28, 0.56]) { tone(1180, 1170, 0.7, 'triangle', 0.35, at); tone(2790, 2760, 0.35, 'sine', 0.14, at); } },
     dart: () => { tone(260, 85, 0.07, 'triangle', 0.9); hiss(1300, 0.04, 0.9); tone(2300, 1900, 0.03, 'square', 0.12); },
+    foot: () => { tone(105, 60, 0.05, 'sine', 0.22); hiss(900, 0.035, 0.12); },
     hover: () => tone(880, 990, 0.05, 'triangle', 0.18), select: () => notes([659, 988], 0.07, 0.3), tick: () => tone(1100, 1100, 0.05, 'square', 0.14),
   };
+  // Springbanan: varje sak i en rad låter en ton högre än den förra.
+  [659, 740, 831, 880, 988, 1109, 1245, 1319].forEach((f, i) => { S['pick' + i] = () => { tone(f, f, 0.12, 'triangle', 0.26); tone(f * 2, f * 2, 0.08, 'sine', 0.12, 0.03); }; });
   // Musiken ligger på en egen kanal under effekterna. Varje start tonas in och varje slut tonas ut.
   let songs = null, chan = null, want = null, quiet = false; const LEVEL = 0.34;
   function music(on, name = 'meny') {
